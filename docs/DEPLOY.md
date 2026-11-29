@@ -19,7 +19,7 @@ the retired tunnel and its old-domain DNS record in Cloudflare. Keep
 
 ## Discord Activity (chart player inside Discord)
 
-Optional. Without it the bot works as before and `/보면` shows no "디스코드에서 보기" button. Since 2.6.1 the button and the `/검색` "채보 보기" links are hidden anyway (`SHOW_ACTIVITY_ENTRIES` in `src/activity.ts`): Discord has blocked Activities in South Korea since 2026-07, so only developer-team members can launch them there.
+Optional. Without it the bot works as before and `/보면` shows no "디스코드에서 보기" button. Since 2.6.1 the button is hidden and the `/검색` "채보 보기" links point to the mai-notes chart page instead of the Activity (`SHOW_ACTIVITY_ENTRIES` in `src/activity.ts`): Discord has blocked Activities in South Korea since 2026-07, so only developer-team members can launch them there.
 In the Discord Developer Portal, for each application (dev and production bots are separate):
 
 1. **Activities → Settings**: enable Activities. Discord creates the Entry Point command ("Launch"); `syncCommands` keeps it on every global command sync and switches it to app-handled (handler 1) so launches don't post a "game invite" message. Launching from the App Launcher or an Activity link (`/검색` "채보 보기") then needs the bot online.
