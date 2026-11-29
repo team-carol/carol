@@ -71,3 +71,12 @@ test("Activity 페이지는 인라인 스크립트·style 속성 없이 같은 �
   for (const p of ["/activity/app.css", "/activity/app.js", "/activity/player.js", "/activity/sdk.js"]) assert.ok(page.activityAsset(p), p);
   assert.equal(page.activityAsset("/activity/nope.js"), null);
 });
+
+test("버튼·링크 표시는 SHOW_ACTIVITY_ENTRIES 를 따른다(한국 차단으로 꺼 둠), Activity 자체는 켜진 채로", () => {
+  activity.resetActivityStateForTest();
+  activity.setActivityAvailable(true);
+  assert.equal(activity.activityAvailable(), true);
+  assert.equal(activity.activityEntriesShown(), activity.SHOW_ACTIVITY_ENTRIES);
+  activity.setActivityAvailable(false);
+  assert.equal(activity.activityEntriesShown(), false);
+});

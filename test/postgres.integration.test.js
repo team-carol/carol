@@ -351,7 +351,10 @@ test("unlinkMaishift: maishift 파생 데이터만, 공유 키는 마지막 연�
       await db.saveAchievementPlayEventLogBatch([ev(MS, "m1", "maishift")]);
       await db.saveAchievementPlayEventLogBatch([ev(FC, "f1", "maishift"), ev(FC, "f2")]);
       const goal = await db.addGoal("u1", "rating", "{}", "goal");
-      await db.updateGoalProgress(goal, 0.5, "{\"x\":1}", 123);
+      // 달성 시각은 밀리초라 int4 범위를 넘는다($4 가 0 과 비교돼 int4 로 추론되면 저장이 통째로 실패했다).
+      const doneAt = 1795944774361;
+      await db.updateGoalProgress(goal, 0.5, "{\"x\":1}", doneAt);
+      assert.equal(Number((await client.query("SELECT completed_at FROM user_goals WHERE id=$1", [goal])).rows[0].completed_at), doneAt);
 
       const count = async (table, key) => Number((await client.query(`SELECT count(*) n FROM ${table} WHERE profile_key=$1`, [key])).rows[0].n);
       await db.unlinkMaishift("u1", { handle: "Alice", server: "intl" });

@@ -35,6 +35,18 @@ export function setActivityAvailable(v: boolean): void {
   available = v;
 }
 
+/**
+ * /보면 "디스코드에서 보기" 버튼과 /검색 점수표의 "채보 보기" 링크를 달지. 디스코드가 2026-07 부터 한국 지역의 Activity 실행을
+ * 막아(개발자 포털 팀원만 열리고, 그 밖의 사용자는 "이 활동은 회원님의 지역에서 지원되지 않습니다") 꺼 둔다.
+ * Activity 코드(Entry Point, /activity 페이지, 이미 보낸 메시지의 버튼)는 그대로 두었으니 풀리면 true 로 바꾼다.
+ */
+export const SHOW_ACTIVITY_ENTRIES = false;
+
+/** 사용자에게 Activity 로 여는 버튼·링크를 보여 줄지(Activity 가 켜진 애플리케이션이고 SHOW_ACTIVITY_ENTRIES). */
+export function activityEntriesShown(): boolean {
+  return SHOW_ACTIVITY_ENTRIES && available;
+}
+
 const ID_RE = /^[\w.-]{1,128}$/;
 export function isActivityId(v: string): boolean {
   return ID_RE.test(v);
