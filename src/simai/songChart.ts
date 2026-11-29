@@ -1,10 +1,12 @@
-// /검색 결과의 곡·난이도 → 보면 플레이어에 띄울 채보. "채보 보기" 링크(디스코드 Activity 링크, src/activity.ts activityLink)가 쓴다.
+// /검색 결과의 곡·난이도 → 보면 플레이어에 띄울 채보. "채보 보기" 링크가 쓴다: 디스코드 Activity 링크(src/activity.ts activityLink)를
+// 보여 줄 수 없으면(한국 차단, SHOW_ACTIVITY_ENTRIES) mai-notes 보면 페이지(mainotesPageUrl)로 건다.
 // 링크의 custom_id 는 곡 고르기 값(constants.ts songPickValue — 종류·제목의 해시)과 난이도 번호뿐이라 짧고(메시지 글자 수 한도),
 // 봇을 다시 켜도 같은 곡으로 풀린다. 채보는 그때그때 검색 인덱스(mai-notes + 운영자 등록분)에서 찾는다.
 
 import { songPickValue, resolveSongPick } from "../constants";
 import { normalizeQuery } from "../aliases";
 import { searchAllCharts, type ChartHit } from "./chartSearch";
+import { PLAYER_URL } from "../mainotes/client";
 
 const KIND_TYPE: Record<string, string> = { DX: "deluxe", ST: "standard" };
 
@@ -24,6 +26,12 @@ export function songCharts(title: string, musicKind: string): Map<number, ChartH
     if (!have || (have.type !== want && h.type === want)) out.set(h.difficulty, h);
   }
   return out;
+}
+
+/** mai-notes 채보면 그 보면 플레이어 페이지(mai-notes 사이트) 주소, 운영자 등록분이면 null. */
+export function mainotesPageUrl(hit: ChartHit): string | null {
+  const prefix = "mainotes:";
+  return hit.source === "mainotes" && hit.key.startsWith(prefix) ? PLAYER_URL(hit.key.slice(prefix.length)) : null;
 }
 
 /** "채보 보기" 링크의 custom_id: "s" + 곡 해시 10자 + 난이도 번호. */

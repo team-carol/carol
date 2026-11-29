@@ -60,7 +60,7 @@ import { msg } from "../../messages";
 import { NO_PING } from "./targetLine";
 import { versionPositionText } from "./versionPosition";
 import { activityEntriesShown, activityLink } from "../../activity";
-import { songCharts, songChartId } from "../../simai/songChart";
+import { songCharts, songChartId, mainotesPageUrl } from "../../simai/songChart";
 import { CONFIG } from "../../config";
 
 // 곡 자켓 버퍼: DB 캐시 → maimai net(musicId) → 카탈로그 재킷(title) 순으로 확보하고 캐시
@@ -659,13 +659,17 @@ export async function searchResultEmbeds(
       const lvs = padColumn(rows.map((x) => x.lv)) ?? rows.map((x) => padDigits(x.lv, 2, PAD_ONE));
       const played = rows.flatMap((x) => (x.achievement !== undefined ? [x.achievement] : []));
       const achs = padColumn(played, 700) ?? played.map((a) => padDigits(a, 3, PAD_ONE_BOLD));
-      // "채보 보기": 그 난이도의 채보(mai-notes·운영자 등록분)가 있으면 디스코드 Activity 링크(보면 플레이어)를 상수 줄 끝에 단다.
-      // 링크의 custom_id 로 Activity 페이지가 곡·난이도를 안다(src/simai/songChart.ts). 미리보기 카드는 <> 로 끈다(메시지 문구).
-      // 디스코드가 한국에서 Activity 실행을 막아 지금은 달지 않는다(src/activity.ts SHOW_ACTIVITY_ENTRIES).
-      const charts = activityEntriesShown() && (musicKind === "ST" || musicKind === "DX") ? songCharts(title, musicKind) : null;
+      // "채보 보기": 그 난이도의 채보(mai-notes·운영자 등록분)가 있으면 상수 줄 끝에 링크를 단다. 미리보기 카드는 <> 로 끈다(메시지 문구).
+      // Activity 를 보여 줄 수 있으면 디스코드 Activity 링크(custom_id 로 Activity 페이지가 곡·난이도를 안다, src/simai/songChart.ts),
+      // 아니면(디스코드가 한국에서 Activity 실행을 막아 지금은 이쪽, src/activity.ts SHOW_ACTIVITY_ENTRIES) mai-notes 보면 페이지.
+      // 운영자 등록분만 있는 난이도는 mai-notes 에 없으므로 Activity 일 때만 링크가 붙는다.
+      const charts = musicKind === "ST" || musicKind === "DX" ? songCharts(title, musicKind) : null;
+      const viaActivity = activityEntriesShown();
       const links = rows.map((x) => {
         const n = DIFF_ORDER.indexOf(x.d) + 1;
-        return charts?.has(n) ? msg("searchResult.chartLink", { url: activityLink(CONFIG.clientId, songChartId(title, musicKind, n)) }) : "";
+        const hit = charts?.get(n);
+        const url = !hit ? null : viaActivity ? activityLink(CONFIG.clientId, songChartId(title, musicKind, n)) : mainotesPageUrl(hit);
+        return url ? msg("searchResult.chartLink", { url }) : "";
       });
       // 배지 모양: 상수는 굵게 왼쪽 정렬(배지가 4칸으로 같아 한 열에서 시작한다), 달성률은 굵게 왼쪽 정렬하고 뒤를 채워
       // 마크가 줄마다 같은 자리에 오게 한다.
