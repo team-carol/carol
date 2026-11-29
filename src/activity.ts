@@ -36,8 +36,9 @@ export function setActivityAvailable(v: boolean): void {
 }
 
 /**
- * /보면 "디스코드에서 보기" 버튼과 /검색 점수표의 "채보 보기" 링크를 달지. 디스코드가 2026-07 부터 한국 지역의 Activity 실행을
- * 막아(개발자 포털 팀원만 열리고, 그 밖의 사용자는 "이 활동은 회원님의 지역에서 지원되지 않습니다") 꺼 둔다.
+ * /보면 "디스코드에서 보기" 버튼을 달고 /검색 점수표의 "채보 보기"를 Activity 링크로 걸지. 디스코드가 2026-07 부터 한국 지역의
+ * Activity 실행을 막아(개발자 포털 팀원만 열리고, 그 밖의 사용자는 "이 활동은 회원님의 지역에서 지원되지 않습니다") 꺼 둔다.
+ * 꺼 두면 버튼은 없고 "채보 보기"는 mai-notes 보면 페이지로 건다(src/bot/utils/embeds.ts, src/simai/songChart.ts mainotesPageUrl).
  * Activity 코드(Entry Point, /activity 페이지, 이미 보낸 메시지의 버튼)는 그대로 두었으니 풀리면 true 로 바꾼다.
  */
 export const SHOW_ACTIVITY_ENTRIES = false;

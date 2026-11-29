@@ -13,7 +13,8 @@ import { DIFFICULTY_NUMBER, type Manifest } from "./types";
 const MANIFEST_URL = "https://mai-notes.com/data/manifest.json";
 // 예전 /data/charts/<UUID>.txt 는 2026-09 부터 사이트 HTML 만 돌려준다. 지금은 보면 플레이어 페이지가
 // <textarea id="simaiInput"> 안에 그 보면의 simai 본문(헤더 없이 노트만)을 넣어 보낸다.
-const PLAYER_URL = (id: string) => `https://mai-notes.com/player/${id}`;
+// 사용자에게 거는 링크(/검색 "채보 보기")도 이 페이지다(src/simai/songChart.ts mainotesPageUrl).
+export const PLAYER_URL = (id: string): string => `https://mai-notes.com/player/${id}`;
 /** 본문 요청 사이 최소 간격. 여러 사람이 동시에 골라도 mai-notes 로는 이 간격으로만 나간다. */
 const CHART_MIN_INTERVAL_MS = 2_000;
 const TIMEOUT_MS = 30_000;
