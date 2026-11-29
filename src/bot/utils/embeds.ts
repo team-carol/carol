@@ -59,7 +59,7 @@ import type { PlayRecord, ChartMarks, MaimaiServer, MapArea } from "../../scrape
 import { msg } from "../../messages";
 import { NO_PING } from "./targetLine";
 import { versionPositionText } from "./versionPosition";
-import { activityAvailable, activityLink } from "../../activity";
+import { activityEntriesShown, activityLink } from "../../activity";
 import { songCharts, songChartId } from "../../simai/songChart";
 import { CONFIG } from "../../config";
 
@@ -661,7 +661,8 @@ export async function searchResultEmbeds(
       const achs = padColumn(played, 700) ?? played.map((a) => padDigits(a, 3, PAD_ONE_BOLD));
       // "채보 보기": 그 난이도의 채보(mai-notes·운영자 등록분)가 있으면 디스코드 Activity 링크(보면 플레이어)를 상수 줄 끝에 단다.
       // 링크의 custom_id 로 Activity 페이지가 곡·난이도를 안다(src/simai/songChart.ts). 미리보기 카드는 <> 로 끈다(메시지 문구).
-      const charts = activityAvailable() && (musicKind === "ST" || musicKind === "DX") ? songCharts(title, musicKind) : null;
+      // 디스코드가 한국에서 Activity 실행을 막아 지금은 달지 않는다(src/activity.ts SHOW_ACTIVITY_ENTRIES).
+      const charts = activityEntriesShown() && (musicKind === "ST" || musicKind === "DX") ? songCharts(title, musicKind) : null;
       const links = rows.map((x) => {
         const n = DIFF_ORDER.indexOf(x.d) + 1;
         return charts?.has(n) ? msg("searchResult.chartLink", { url: activityLink(CONFIG.clientId, songChartId(title, musicKind, n)) }) : "";

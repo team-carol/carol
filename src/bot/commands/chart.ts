@@ -21,7 +21,7 @@ import type { PlayRecord } from "../../scraper";
 import { getBaseUrl } from "../../web/bookmarklet";
 import { PORT } from "../../config";
 import { msg } from "../../messages";
-import { activityAvailable, setPendingChart, setInstanceChart } from "../../activity";
+import { activityAvailable, activityEntriesShown, setPendingChart, setInstanceChart } from "../../activity";
 import { NO_PING } from "../utils/targetLine";
 import type { Chart } from "../../simai/types";
 
@@ -457,8 +457,8 @@ async function chartPayload(userId: string, asked: number | null, x: ReplyInput)
   if (linkButton) {
     row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(url).setLabel(msg("chart.playButton")));
   }
-  // 디스코드 안에서 보기(Activity). 개발자 포털에서 Activity 를 켠 애플리케이션만.
-  if (activityAvailable()) {
+  // 디스코드 안에서 보기(Activity). 개발자 포털에서 Activity 를 켠 애플리케이션만, 한국 차단으로 지금은 꺼 둠(SHOW_ACTIVITY_ENTRIES).
+  if (activityEntriesShown()) {
     row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Primary).setCustomId(`chartact:${x.id}`).setLabel(msg("chart.activityButton")));
   }
   if (inCatalog) {
