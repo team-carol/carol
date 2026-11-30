@@ -86,10 +86,31 @@ function sndNorm(out, peak, sr){
   return out;
 }
 
+// 2차 필터(RBJ). type: 'lp' | 'hp' | 'bp'(최고점 0dB).
+function sndBiquad(type, f, q, sr){
+  var w = 2 * Math.PI * Math.min(f, sr * 0.45) / sr, c = Math.cos(w), a = Math.sin(w) / (2 * q);
+  var b0, b1, b2;
+  if (type === 'lp'){ b0 = (1 - c) / 2; b1 = 1 - c; b2 = (1 - c) / 2; }
+  else if (type === 'hp'){ b0 = (1 + c) / 2; b1 = -(1 + c); b2 = (1 + c) / 2; }
+  else { b0 = a; b1 = 0; b2 = -a; }
+  var a0 = 1 + a, a1 = -2 * c, a2 = 1 - a, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  return function(x){ var y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; };
+}
+
+// 박수: 잡음 덩어리 세 번(9ms 간격) + 꼬리. 잡음 전체를 고역 750Hz·대역 1.5kHz·저역 4.2kHz(4차)로 걸러 1~3kHz 에 모은다.
+// (2.6.2 까지는 1차 필터라 에너지 절반이 6kHz 위에 남아 지직거렸다.)
 function sndClap(out, sr, rng, amp){
-  sndNoise(out, sr, rng, { at: 0, len: 0.007, amp: amp, decay: 0.0022, hp: 900, lp: 5200 });
-  sndNoise(out, sr, rng, { at: 0.009, len: 0.007, amp: amp, decay: 0.0022, hp: 900, lp: 5200 });
-  sndNoise(out, sr, rng, { at: 0.018, len: 0.09, amp: amp * 0.9, decay: 0.022, hp: 900, lp: 5200 });
+  var n = Math.min(out.length, Math.ceil(0.12 * sr)), tmp = new Float32Array(n);
+  var bursts = [[0, 1], [0.009, 0.9], [0.018, 0.8]];
+  for (var i = 0; i < n; i++){
+    var t = i / sr, e = 0;
+    for (var b = 0; b < bursts.length; b++){ var d = t - bursts[b][0]; if (d >= 0) e += bursts[b][1] * Math.exp(-d / 0.0025) * Math.min(1, d / 0.0003); }
+    var dt = t - 0.018;
+    if (dt >= 0) e += 0.55 * Math.exp(-dt / 0.024);
+    tmp[i] = rng() * e;
+  }
+  var f = [sndBiquad('hp', 750, 0.707, sr), sndBiquad('bp', 1500, 0.8, sr), sndBiquad('lp', 4200, 0.707, sr), sndBiquad('lp', 4200, 0.707, sr)];
+  for (var j = 0; j < n; j++){ var x = tmp[j]; for (var k = 0; k < f.length; k++) x = f[k](x); out[j] += x * amp; }
 }
 
 function carolSynth(set, kind, isEx, sr){
@@ -173,7 +194,7 @@ function carolSynth(set, kind, isEx, sr){
 
 // ── 지금 쓰는 타격음 규칙(브라우저·풀영상 공통) ──
 // TOUCH(touch·touchHold)는 박수 합성음, 나머지는 hit.wav. 같은 순간(12ms 안)의 같은 소리는 한 번만. 전체 크기 0.7.
-// 박수는 hit.wav 보다 7dB 쯤 커서(50ms 구간 RMS) 둘의 중간에서 만나게 hit.wav 는 3.5dB 올리고 박수는 3.5dB 줄인다.
+// 박수는 hit.wav 보다 6~7dB 커서(앞 60ms A 가중 에너지) 둘의 중간쯤에서 만나게 hit.wav 는 3.5dB 올리고 박수는 3.5dB 줄인다.
 var CAROL_HIT_GAIN = 0.7;
 var CAROL_HIT_FILE_GAIN = 1.5;
 var CAROL_TOUCH_GAIN = 0.67;
