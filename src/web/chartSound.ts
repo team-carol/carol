@@ -97,8 +97,9 @@ function sndBiquad(type, f, q, sr){
   return function(x){ var y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; };
 }
 
-// 박수: 잡음 덩어리 세 번(9ms 간격) + 꼬리. 잡음 전체를 고역 750Hz·대역 1.5kHz·저역 4.2kHz(4차)로 걸러 1~3kHz 에 모은다.
-// (2.6.2 까지는 1차 필터라 에너지 절반이 6kHz 위에 남아 지직거렸다.)
+// 박수: 잡음 덩어리 세 번(9ms 간격) + 꼬리. 고역 750Hz(4차)로 거른 잡음 60% 와 2kHz 대역 통과 40% 를 섞고
+// 저역 11kHz(4차)로 12kHz 위를 깎는다(6kHz 위 21%, 12kHz 위 1%).
+// 2.6.2 까지는 1차 필터라 12kHz 위만 22% 가 남아 지직거렸고, 6kHz 위를 다 깎으면 먹먹했다(2026-11-30 들어 보고 고름).
 function sndClap(out, sr, rng, amp){
   var n = Math.min(out.length, Math.ceil(0.12 * sr)), tmp = new Float32Array(n);
   var bursts = [[0, 1], [0.009, 0.9], [0.018, 0.8]];
@@ -109,8 +110,15 @@ function sndClap(out, sr, rng, amp){
     if (dt >= 0) e += 0.55 * Math.exp(-dt / 0.024);
     tmp[i] = rng() * e;
   }
-  var f = [sndBiquad('hp', 750, 0.707, sr), sndBiquad('bp', 1500, 0.8, sr), sndBiquad('lp', 4200, 0.707, sr), sndBiquad('lp', 4200, 0.707, sr)];
-  for (var j = 0; j < n; j++){ var x = tmp[j]; for (var k = 0; k < f.length; k++) x = f[k](x); out[j] += x * amp; }
+  var hp = [sndBiquad('hp', 750, 0.707, sr), sndBiquad('hp', 750, 0.707, sr)], bp = sndBiquad('bp', 2000, 0.7, sr);
+  var lp = [sndBiquad('lp', 11000, 0.707, sr), sndBiquad('lp', 11000, 0.707, sr)];
+  for (var j = 0; j < n; j++){
+    var x = tmp[j];
+    for (var k = 0; k < hp.length; k++) x = hp[k](x);
+    var y = 0.6 * x + 0.8 * bp(x);
+    for (var m = 0; m < lp.length; m++) y = lp[m](y);
+    out[j] += y * amp;
+  }
 }
 
 function carolSynth(set, kind, isEx, sr){
@@ -166,7 +174,8 @@ function carolSynth(set, kind, isEx, sr){
       sndClap(out, sr, rng, 1);
     }
     if (isEx) sndSine(out, sr, { f0: 4200, len: out.length / sr, amp: 0.22, decay: 0.05 });
-    return sndNorm(out, kind === 'break' ? 0.8 : kind === 'slide' ? 0.35 : 0.6, sr);
+    // tap(=TOUCH 박수)은 0.83: 밝은 잡음은 최고점에 비해 에너지가 작아, 2.6.2 까지와 같은 크기(A 가중)가 되게 올렸다(CAROL_TOUCH_GAIN 균형 유지).
+    return sndNorm(out, kind === 'break' ? 0.8 : kind === 'slide' ? 0.35 : kind === 'tap' ? 0.83 : 0.6, sr);
   }
   // wood
   if (kind === 'break'){
