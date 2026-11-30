@@ -341,6 +341,7 @@ export function startWebServer(port: number): void {
 
       const { row, chart } = loaded;
       // 길이 1~60초, 크기 200~800px, 10~30fps, 노트 속도 1~12. 시작은 곡 안으로.
+      // 50fps 는 브라우저에서 만들 때만 된다(서버는 프레임 수가 많아지면 오래 붙잡혀 30 까지로 둔다).
       // 클라이언트(OffscreenCanvas)가 안 되는 브라우저를 위한 폴백 경로다.
       const durationMs = clamp(num("dur", 6), 1, 60) * 1000;
       const size = Math.round(clamp(num("size", 400), 200, 800));

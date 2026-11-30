@@ -30,6 +30,17 @@ export interface GifOptions {
   slideSpeed?: number;
 }
 
+/**
+ * 그 fps 로 만들 GIF 의 프레임 간격(ms).
+ * GIF 는 프레임 간격을 0.01초 단위로만 적을 수 있고, 0.02초보다 짧으면 디스코드·브라우저가 0.1초로 바꿔 재생한다(그래서 최대 50fps).
+ * 프레임을 뽑는 간격과 파일에 적는 간격이 다르면 재생이 빨라지거나 느려지므로(예전에는 15fps 가 5% 느리고 30fps 가 11% 빨랐다),
+ * 둘 다 이 값으로 맞춘다. 15 → 70ms(14.3fps), 20 → 50ms, 25 → 40ms, 30 → 30ms(33.3fps), 50 → 20ms.
+ * 브라우저 워커(chartGifClient.ts)도 같은 식을 쓴다.
+ */
+export function gifFrameMs(fps: number): number {
+  return Math.max(2, Math.round(100 / fps)) * 10;
+}
+
 export const GIF_DEFAULTS: Omit<GifOptions, "startMs"> = {
   durationMs: 12000, size: 400, fps: 15, speed: 6.5,
 };
@@ -143,11 +154,13 @@ export function renderChartGif(
   if (opts.sensors) sandbox.simSensors = true;
   if (opts.slideSpeed) sandbox.slideSpeed = opts.slideSpeed;
 
-  const frames = Math.max(1, Math.round(opts.durationMs / 1000 * opts.fps));
-  const delay = Math.round(1000 / opts.fps);
+  // 프레임을 뽑는 간격 = 파일에 적는 간격(0.01초 단위) → 어느 fps 에서든 실제 속도로 재생된다
+  const frameMs = gifFrameMs(opts.fps);
+  const frames = Math.max(1, Math.round(opts.durationMs / frameMs));
+  const delay = frameMs;
 
   const renderFrame = (fi: number): Uint8ClampedArray => {
-    sandbox.t = opts.startMs + (fi / opts.fps) * 1000;
+    sandbox.t = opts.startMs + fi * frameMs;
     sandbox.draw();
     // 필드 바깥은 투명하게 남으므로 카드 배경색을 뒤에 깔아 준다.
     ctx.save();
