@@ -12,6 +12,7 @@ export interface SoundFile { id: string; pack: string; name: string }
 const SYNTH_SETS: [string, string][] = [["beep", "지금 소리"], ["click", "A 클릭"], ["clap", "B 박수"], ["wood", "C 나무"]];
 const KINDS: [string, string][] = [["tap", "TAP"], ["break", "BREAK"], ["slide", "SLIDE"], ["touch", "TOUCH"]];
 export const SOUND_PACKS: Record<string, string> = {
+  synth: "캐롤봇 합성 클릭(scripts/make-hit-sounds.js)",
   interface: "Kenney Interface Sounds",
   "ui-audio": "Kenney UI Audio",
   impact: "Kenney Impact Sounds",
@@ -108,7 +109,7 @@ ${topbar()}
 <div class="crl-card">
   <h2>후보 파일 모두 듣기</h2>
   ${browse || '<div class="note">후보 파일이 없습니다. data/sound-candidates/ 에 받아 두면 여기에 나옵니다.</div>'}
-  <div class="note">모두 CC0(퍼블릭 도메인)입니다. Kenney(kenney.nl)의 팩을 GitHub 사본에서 받았습니다.</div>
+  <div class="note">캐롤봇 합성 클릭은 node scripts/make-hit-sounds.js 가 만든 것이고, 나머지는 Kenney(kenney.nl)의 CC0 팩을 GitHub 사본에서 받은 것입니다.</div>
 </div>
 </main>
 <script>
