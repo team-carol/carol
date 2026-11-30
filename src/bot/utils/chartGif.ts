@@ -2,6 +2,7 @@ import { createCanvas } from "@napi-rs/canvas";
 import { GIFEncoder, quantize, applyPalette } from "gifenc";
 import * as vm from "vm";
 import { RENDERER_JS } from "../../web/chartRenderer";
+import { playerSim } from "../../web/chartSim";
 import type { Chart, ChartNote } from "../../simai/types";
 
 /** 렌더러가 그리는 내부 캔버스 크기. chartRenderer 안에 박혀 있는 값이다. */
@@ -21,6 +22,12 @@ export interface GifOptions {
   mirror?: boolean;
   /** 슬라이드 가이드 표시. 생략 시 렌더러 기본값(켜짐). */
   guide?: boolean;
+  /** 간접(다른 슬라이드를 처리하는 손에 궤적이 같이 지워지는 것). 생략 시 켜짐. */
+  indirect?: boolean;
+  /** 눌린 센서를 파랗게 밝힐지. 생략 시 꺼짐. */
+  sensors?: boolean;
+  /** 슬라이드 속도(궤적이 뜨는 때를 옮기는 초, + 는 늦게). 생략 시 0. */
+  slideSpeed?: number;
 }
 
 export const GIF_DEFAULTS: Omit<GifOptions, "startMs"> = {
@@ -125,12 +132,16 @@ export function renderChartGif(
   const ctx = cv.getContext("2d");
   ctx.scale(opts.size / SRC, opts.size / SRC);
 
-  const sandbox = makeSandbox(ctx, data);
+  // 간접: 슬라이드 판정 결과를 같이 실어 웹 플레이어와 같은 그림이 나오게 한다
+  const sandbox = makeSandbox(ctx, { ...data, sim: playerSim(data.id, data.chart) });
   vm.createContext(sandbox);
   vm.runInContext(RENDERER_JS, sandbox);
   sandbox.speedIdx = opts.speed;
   if (opts.mirror !== undefined) sandbox.mirror = opts.mirror;
   if (opts.guide !== undefined) sandbox.guide = opts.guide;
+  if (opts.indirect === false) sandbox.simOn = false;
+  if (opts.sensors) sandbox.simSensors = true;
+  if (opts.slideSpeed) sandbox.slideSpeed = opts.slideSpeed;
 
   const frames = Math.max(1, Math.round(opts.durationMs / 1000 * opts.fps));
   const delay = Math.round(1000 / opts.fps);

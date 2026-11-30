@@ -53,5 +53,6 @@ test("가이드음: TOUCH 는 박수, 나머지는 hit.wav, 같은 순간의 같
 test("SOUND_JS 는 템플릿에 넣을 수 있는 원문이고, 브라우저 재생 함수를 노출한다", () => {
   assert.doesNotMatch(sound.SOUND_JS, /`|\$\{/);
   for (const fn of ["carolSynth", "carolPlayHit", "carolLoadHits", "carolHitKey"]) assert.match(sound.SOUND_JS, new RegExp(`function ${fn}\\(`));
-  assert.match(sound.SOUND_JS, new RegExp(`url: '${sound.HIT_SOUND_PATH}'`));
+  // 파일이 바뀌면 브라우저 캐시를 비켜 가게 내용 해시가 붙는다
+  assert.match(sound.SOUND_JS, new RegExp(`url: '${sound.HIT_SOUND_PATH}\\?v=[0-9a-f]{8}'`));
 });

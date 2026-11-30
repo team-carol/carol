@@ -10,6 +10,7 @@
 import type { Chart } from "../simai/types";
 import { RENDERER_JS } from "./chartRenderer";
 import { SOUND_JS } from "./chartSound";
+import { playerSim } from "./chartSim";
 import { gifWorkerSource, GIF_CLIENT_JS, GIF_RANGE_JS } from "./chartGifClient";
 import { maimaiDifficulty } from "@team-carol/design-system/game";
 import { BASE_CSS, pageHead, topbar, siteFooter, LANDING_URL } from "./theme";
@@ -32,10 +33,13 @@ function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 export function chartPlayerPage(data: ChartPlayerData): string {
-  const json = JSON.stringify(data).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
+  // 간접(슬라이드 판정 결과)은 서버에서 계산해 보면 데이터에 같이 싣는다. 브라우저 GIF 워커도 이 DATA 를 그대로 받는다
+  const sim = playerSim(data.id, data.chart);
+  const json = JSON.stringify({ ...data, sim }).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
   const diffName = DIFF_LABEL[data.difficulty] ?? "";
   const diffColor = diffName ? maimaiDifficulty[diffName] : "var(--crl-surface-2)";
   const s = data.chart.stats;
+
   const secs = Math.round(data.chart.durationMs / 1000);
   const dur = Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0");
 
@@ -49,14 +53,25 @@ ${BASE_CSS}
 h1{word-break:break-word}
 .head .crl-body-sm{margin-top:6px}
 .page .stage{padding:14px;display:flex;justify-content:center}
-canvas{width:100%;max-width:480px;aspect-ratio:1;touch-action:none;display:block}
-.bar{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+#cv{width:100%;aspect-ratio:1;touch-action:none;display:block}
+.field{position:relative;width:100%;max-width:480px}
+.hud{position:absolute;display:flex;align-items:baseline;gap:5px;font-family:var(--crl-font-mono);font-size:14px;font-weight:500;color:var(--crl-ink);line-height:1.2;white-space:nowrap;pointer-events:none}
+.hud .k{font-size:11px;color:var(--crl-dim)}
+.hud-bl .k{margin-left:2px}
+.hud-tl{top:0;left:2px}
+.hud-tr{top:0;right:2px}
+.hud-bl{bottom:0;left:2px}
+.bar{display:flex;align-items:flex-end;gap:12px;margin-bottom:16px}
 .play{width:46px;height:46px;flex:0 0 46px;border:0;border-radius:50%;background:var(--crl-accent);color:var(--crl-accent-ink);font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background-color .15s}
 .play:hover{background:var(--crl-accent-hover)}
-.seek{flex:1;height:26px;position:relative;cursor:pointer;display:flex;align-items:center}
+.seek{flex:1;min-width:0;position:relative;cursor:pointer;display:flex;flex-direction:column;gap:8px;padding-bottom:10px;touch-action:none}
+.dens{width:100%;height:60px;display:block;box-sizing:border-box;color:var(--crl-dim);font-family:var(--crl-font-mono);background:var(--crl-canvas-alt);border-radius:8px}
+.dens-play{position:absolute;top:0;left:0;width:2px;height:60px;margin-left:-1px;background:var(--crl-ink);opacity:.7;pointer-events:none}
 .seek-track{width:100%;height:5px;border-radius:3px;background:var(--crl-surface-2);overflow:hidden}
 .seek-fill{height:100%;width:0;background:var(--crl-accent)}
-.time{font-family:var(--crl-font-mono);font-size:12px;color:var(--crl-dim);min-width:84px;text-align:right}
+.time{font-family:var(--crl-font-mono);font-size:12px;color:var(--crl-dim);min-width:84px;text-align:right;padding-bottom:6px}
+.dens-key{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--crl-dim);margin:-6px 0 16px 58px}
+.dens-key i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
 .ctl{display:flex;flex-direction:column;gap:12px}
 .row{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--crl-muted)}
 .row label{flex:0 0 96px;color:var(--crl-dim);font-size:13px;font-weight:500}
@@ -101,16 +116,22 @@ ${topbar()}
   <div class="crl-body-sm">${esc(data.artist || "-")}${data.designer ? " · 보면 " + esc(data.designer) : ""}</div>
 </div>
 
-<div class="crl-card stage"><canvas id="cv" width="920" height="920"></canvas></div>
+<div class="crl-card stage"><div class="field"><canvas id="cv" width="920" height="920"></canvas>
+  <div class="hud hud-tl"><span class="k">BPM</span><span id="hudBpm">${data.chart.bpm}</span></div>
+  <div class="hud hud-tr"><span class="k">노트</span><span><span id="hudNotes">0</span> / ${s.total}</span></div>
+  <div class="hud hud-bl"><span><span id="hudDiv">-</span><span class="k">비트</span></span></div>
+</div></div>
 
 <div class="crl-card">
   <div class="bar">
     <button class="play" id="pp" aria-label="재생/일시정지">▶</button>
-    <div class="seek" id="sk"><div class="seek-track"><div class="seek-fill" id="fill"></div></div></div>
+    <div class="seek" id="sk"><canvas class="dens" id="dens"></canvas><div class="dens-play" id="densPlay"></div><div class="seek-track"><div class="seek-fill" id="fill"></div></div></div>
     <div class="time mono"><span id="cur">0:00</span> / ${dur}</div>
   </div>
+  <div class="dens-key"><span><i data-dens="0"></i>탭·홀드</span><span><i data-dens="1"></i>슬라이드</span><span><i data-dens="2"></i>터치</span><span><i data-dens="3"></i>BREAK</span></div>
   <div class="ctl">
     <div class="row"><label>노트 속도</label><input type="range" id="spd" min="1" max="12" step="0.25" value="6.5"><span class="val mono" id="spdv">6.50</span></div>
+    <div class="row"><label for="sspd">슬라이드 속도</label><input type="range" id="sspd" min="-1" max="1" step="0.1" value="0"><span class="val mono" id="sspdv">0.0</span></div>
     <div class="row"><label>재생 배속</label><input type="range" id="rate" min="0.25" max="2" step="0.05" value="1"><span class="val mono" id="ratev">1.00x</span></div>
     <div class="row"><label>표시 오프셋</label><input type="range" id="off" min="-100" max="100" step="5" value="0"><span class="val mono" id="offv">0ms</span></div>
     <div class="row"><label for="hvol">타격음 크기</label><input type="range" id="hvol" min="0" max="150" step="5" value="100"><span class="val mono" id="hvolv">100%</span></div>
@@ -119,6 +140,7 @@ ${topbar()}
         <button class="crl-chip chip on" id="tSound">타격음</button>
         <button class="crl-chip chip on" id="tGuide">슬라이드 가이드</button>
         <button class="crl-chip chip" id="tMirror">미러</button>
+        ${sim ? `<button class="crl-chip chip on" id="tSim">간접</button><button class="crl-chip chip" id="tSensor">누른 센서</button>` : ""}
       </div>
     </div>
     <div class="row"><label>음원</label>
@@ -187,7 +209,9 @@ ${topbar()}
   <div class="note">
     BPM ${data.chart.bpm}${data.chart.bpmAssumed ? " (추정)" : ""} · ${data.chart.measures}마디 · 스페이스바로 재생/정지, ← → 로 1마디 이동.<br>
     ${data.chart.bpmAssumed ? "⚠️ 파일에 BPM 표기가 없어 120으로 가정했습니다. 재생 속도가 실제와 다릅니다.<br>" : ""}
-    노트는 <span class="mono">0.25R</span> 지점에서 떠오른 뒤 판정선으로 흘러나갑니다. 슬라이드 궤적은 별이 지나간 화살표부터 사라집니다.
+    노트는 <span class="mono">0.25R</span> 지점에서 떠오른 뒤 판정선으로 흘러나갑니다. 슬라이드 궤적은 별이 지나간 화살표부터 사라집니다.<br>
+    <b>슬라이드 속도</b>는 궤적이 뜨는 때를 노트 속도와 따로 옮깁니다. + 는 늦게, − 는 일찍 뜨고 0.1 이 0.1초입니다(기본 0.0).${sim ? `<br>
+    <b>간접</b>을 켜 두면 슬라이드를 처리하는 손이 다른 슬라이드의 센서를 지나갈 때 그 슬라이드의 궤적도 같이 지워집니다(손가락이 별을 따라간다고 보고 계산). <b>누른 센서</b>를 켜면 그때 눌린 센서가 파랗게 빛납니다.` : ""}
   </div>
 </div>
 </main>
