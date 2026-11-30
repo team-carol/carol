@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const sound = require("../../dist/web/chartSound.js");
 
-test("hit.wav 를 읽어 모노로 푼다(스테레오 16비트 → 채널 평균)", () => {
+test("hit.wav 를 읽어 모노로 푼다(16비트, 여러 채널이면 평균)", () => {
   const wav = sound.hitSoundWav();
   assert.ok(wav, "assets/sounds/hit.wav");
   const d = sound.decodeWavMono(wav);

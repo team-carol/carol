@@ -8,7 +8,8 @@
 //   kind: 'tap' | 'break' | 'slide' | 'touch'
 // 같은 입력이면 늘 같은 결과(잡음은 고정 시드).
 //
-// 지금 쓰는 타격음(2026-11): TOUCH 를 뺀 모든 노트는 assets/sounds/hit.wav(Kenney UI Audio rollover2, CC0),
+// 지금 쓰는 타격음(2.6.3~): TOUCH 를 뺀 모든 노트는 assets/sounds/hit.wav(scripts/make-hit-sounds.js 합성음 answer_high_short —
+// mai-notes 앤서음처럼 울리지 않고 둔탁한 "딱", 크기는 2.6.2 까지의 Kenney rollover2 에 맞춤),
 // TOUCH 는 carolSynth('clap', 'tap'). 브라우저는 carolPlayHit, 풀영상은 guideMix(chartVideo.ts)가 같은 규칙으로 섞는다.
 
 import * as fs from "fs";
@@ -85,10 +86,39 @@ function sndNorm(out, peak, sr){
   return out;
 }
 
+// 2차 필터(RBJ). type: 'lp' | 'hp' | 'bp'(최고점 0dB).
+function sndBiquad(type, f, q, sr){
+  var w = 2 * Math.PI * Math.min(f, sr * 0.45) / sr, c = Math.cos(w), a = Math.sin(w) / (2 * q);
+  var b0, b1, b2;
+  if (type === 'lp'){ b0 = (1 - c) / 2; b1 = 1 - c; b2 = (1 - c) / 2; }
+  else if (type === 'hp'){ b0 = (1 + c) / 2; b1 = -(1 + c); b2 = (1 + c) / 2; }
+  else { b0 = a; b1 = 0; b2 = -a; }
+  var a0 = 1 + a, a1 = -2 * c, a2 = 1 - a, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  return function(x){ var y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; };
+}
+
+// 박수: 잡음 덩어리 세 번(9ms 간격) + 꼬리. 고역 750Hz(4차)로 거른 잡음 60% 와 2kHz 대역 통과 40% 를 섞고
+// 저역 11kHz(4차)로 12kHz 위를 깎는다(6kHz 위 21%, 12kHz 위 1%).
+// 2.6.2 까지는 1차 필터라 12kHz 위만 22% 가 남아 지직거렸고, 6kHz 위를 다 깎으면 먹먹했다(2026-11-30 들어 보고 고름).
 function sndClap(out, sr, rng, amp){
-  sndNoise(out, sr, rng, { at: 0, len: 0.007, amp: amp, decay: 0.0022, hp: 900, lp: 5200 });
-  sndNoise(out, sr, rng, { at: 0.009, len: 0.007, amp: amp, decay: 0.0022, hp: 900, lp: 5200 });
-  sndNoise(out, sr, rng, { at: 0.018, len: 0.09, amp: amp * 0.9, decay: 0.022, hp: 900, lp: 5200 });
+  var n = Math.min(out.length, Math.ceil(0.12 * sr)), tmp = new Float32Array(n);
+  var bursts = [[0, 1], [0.009, 0.9], [0.018, 0.8]];
+  for (var i = 0; i < n; i++){
+    var t = i / sr, e = 0;
+    for (var b = 0; b < bursts.length; b++){ var d = t - bursts[b][0]; if (d >= 0) e += bursts[b][1] * Math.exp(-d / 0.0025) * Math.min(1, d / 0.0003); }
+    var dt = t - 0.018;
+    if (dt >= 0) e += 0.55 * Math.exp(-dt / 0.024);
+    tmp[i] = rng() * e;
+  }
+  var hp = [sndBiquad('hp', 750, 0.707, sr), sndBiquad('hp', 750, 0.707, sr)], bp = sndBiquad('bp', 2000, 0.7, sr);
+  var lp = [sndBiquad('lp', 11000, 0.707, sr), sndBiquad('lp', 11000, 0.707, sr)];
+  for (var j = 0; j < n; j++){
+    var x = tmp[j];
+    for (var k = 0; k < hp.length; k++) x = hp[k](x);
+    var y = 0.6 * x + 0.8 * bp(x);
+    for (var m = 0; m < lp.length; m++) y = lp[m](y);
+    out[j] += y * amp;
+  }
 }
 
 function carolSynth(set, kind, isEx, sr){
@@ -144,7 +174,8 @@ function carolSynth(set, kind, isEx, sr){
       sndClap(out, sr, rng, 1);
     }
     if (isEx) sndSine(out, sr, { f0: 4200, len: out.length / sr, amp: 0.22, decay: 0.05 });
-    return sndNorm(out, kind === 'break' ? 0.8 : kind === 'slide' ? 0.35 : 0.6, sr);
+    // tap(=TOUCH 박수)은 0.83: 밝은 잡음은 최고점에 비해 에너지가 작아, 2.6.2 까지와 같은 크기(A 가중)가 되게 올렸다(CAROL_TOUCH_GAIN 균형 유지).
+    return sndNorm(out, kind === 'break' ? 0.8 : kind === 'slide' ? 0.35 : kind === 'tap' ? 0.83 : 0.6, sr);
   }
   // wood
   if (kind === 'break'){
@@ -172,7 +203,7 @@ function carolSynth(set, kind, isEx, sr){
 
 // ── 지금 쓰는 타격음 규칙(브라우저·풀영상 공통) ──
 // TOUCH(touch·touchHold)는 박수 합성음, 나머지는 hit.wav. 같은 순간(12ms 안)의 같은 소리는 한 번만. 전체 크기 0.7.
-// 박수는 hit.wav 보다 7dB 쯤 커서(50ms 구간 RMS) 둘의 중간에서 만나게 hit.wav 는 3.5dB 올리고 박수는 3.5dB 줄인다.
+// 박수는 hit.wav 보다 6~7dB 커서(앞 60ms A 가중 에너지) 둘의 중간쯤에서 만나게 hit.wav 는 3.5dB 올리고 박수는 3.5dB 줄인다.
 var CAROL_HIT_GAIN = 0.7;
 var CAROL_HIT_FILE_GAIN = 1.5;
 var CAROL_TOUCH_GAIN = 0.67;

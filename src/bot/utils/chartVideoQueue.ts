@@ -15,9 +15,9 @@ const RENDER_TIMEOUT_MS = 10 * 60 * 1000;   // 한 곡 10분 넘으면 뭔가 �
 
 /**
  * 영상 모양·소리를 바꾸면 올린다. 완료본 경로에 붙어, 예전 버전으로 만든 영상은 다음 요청 때 새로 만든다(예전 파일은 그때 지운다).
- * 2: 가이드음을 비프에서 타격음(chartSound.ts, 2026-11)으로.
+ * 2: 가이드음을 비프에서 타격음(chartSound.ts, 2026-11)으로. 3: hit.wav 를 mai-notes 앤서음 같은 합성음(scripts/make-hit-sounds.js, 2.6.3)으로.
  */
-const RENDER_VERSION = 2;
+const RENDER_VERSION = 3;
 export function videoPath(id: string): string { return path.join(RENDER_DIR, `${id}.v${RENDER_VERSION}.mp4`); }
 
 export interface VideoResult { path: string; bytes: number; }
