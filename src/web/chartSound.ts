@@ -8,7 +8,8 @@
 //   kind: 'tap' | 'break' | 'slide' | 'touch'
 // 같은 입력이면 늘 같은 결과(잡음은 고정 시드).
 //
-// 지금 쓰는 타격음(2026-11): TOUCH 를 뺀 모든 노트는 assets/sounds/hit.wav(Kenney UI Audio rollover2, CC0),
+// 지금 쓰는 타격음(2.6.3~): TOUCH 를 뺀 모든 노트는 assets/sounds/hit.wav(scripts/make-hit-sounds.js 합성음 answer_high_short —
+// mai-notes 앤서음처럼 울리지 않고 둔탁한 "딱", 크기는 2.6.2 까지의 Kenney rollover2 에 맞춤),
 // TOUCH 는 carolSynth('clap', 'tap'). 브라우저는 carolPlayHit, 풀영상은 guideMix(chartVideo.ts)가 같은 규칙으로 섞는다.
 
 import * as fs from "fs";
