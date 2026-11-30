@@ -91,6 +91,12 @@ export interface BpmEvent {
   bpm: number;
 }
 
+/** 채보에 적힌 분할 `{N}` 이 바뀌는 지점. div 는 N 그대로(한 마디를 N 칸으로), `{#초}` 구간은 0. */
+export interface DivEvent {
+  timeMs: number;
+  div: number;
+}
+
 export interface ChartStats {
   tap: number;
   hold: number;
@@ -105,6 +111,8 @@ export interface ChartStats {
 export interface Chart {
   notes: ChartNote[];
   bpmEvents: BpmEvent[];
+  /** 분할 `{N}` 이 바뀌는 지점(플레이어의 "N비트" 표시용). 이 필드가 생기기 전에 저장된 chart_json 에는 없다. */
+  divEvents?: DivEvent[];
   /** 첫 BPM. 표시용. */
   bpm: number;
   /** 마지막 노트가 끝나는 시각(ms). 플레이어 길이 계산용. */

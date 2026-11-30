@@ -15,6 +15,7 @@ import { maimaiDifficulty } from "@team-carol/design-system/game";
 import { BASE_CSS } from "./theme";
 import { RENDERER_JS } from "./chartRenderer";
 import { SOUND_JS } from "./chartSound";
+import { playerSim } from "./chartSim";
 import type { ChartPlayerData } from "./chartPlayer";
 
 const DIFF_LABEL: Record<number, keyof typeof maimaiDifficulty> = {
@@ -52,7 +53,9 @@ ${scripts}
   }
 
   const diffName = DIFF_LABEL[d.difficulty] ?? "";
-  const json = JSON.stringify(d).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
+  // 웹 플레이어와 같이 간접(슬라이드 판정 결과)을 보면 데이터에 싣는다. 판정은 서버에서만 돌린다
+  const sim = playerSim(d.id, d.chart);
+  const json = JSON.stringify({ ...d, sim }).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
   const secs = Math.round(d.chart.durationMs / 1000);
   const dur = Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0");
   const badge = diffName
@@ -67,15 +70,20 @@ ${scripts}
     </div>
     <button class="crl-btn crl-btn--secondary crl-btn--sm" id="popen" type="button">다른 보면</button>
   </header>
-  <div class="stage"><canvas id="cv" width="920" height="920"></canvas></div>
+  <div class="stage"><div class="field"><canvas id="cv" width="920" height="920"></canvas>
+    <div class="hud hud-tl"><span class="k">BPM</span><span id="hudBpm">${d.chart.bpm}</span></div>
+    <div class="hud hud-tr"><span class="k">노트</span><span><span id="hudNotes">0</span> / ${d.chart.stats.total}</span></div>
+    <div class="hud hud-bl"><span><span id="hudDiv">-</span><span class="k">비트</span></span></div>
+  </div></div>
   <div class="bar">
     <button class="play" id="pp" type="button" aria-label="재생/일시정지">▶</button>
-    <div class="seek" id="sk"><div class="seek-track"><div class="seek-fill" id="fill"></div></div></div>
+    <div class="seek" id="sk"><canvas class="dens" id="dens"></canvas><div class="dens-play" id="densPlay"></div><div class="seek-track"><div class="seek-fill" id="fill"></div></div></div>
     <div class="time"><span id="cur">0:00</span> / ${dur}</div>
     <button class="crl-btn crl-btn--secondary crl-btn--sm" id="oopen" type="button" aria-expanded="false">설정</button>
   </div>
   <div class="opts" id="opts" hidden>
     <div class="row"><label for="spd">노트 속도</label><input type="range" id="spd" min="1" max="12" step="0.25" value="6.5"><span class="val" id="spdv">6.50</span></div>
+    <div class="row"><label for="sspd">슬라이드 속도</label><input type="range" id="sspd" min="-1" max="1" step="0.1" value="0"><span class="val" id="sspdv">0.0</span></div>
     <div class="row"><label for="rate">재생 배속</label><input type="range" id="rate" min="0.25" max="2" step="0.05" value="1"><span class="val" id="ratev">1.00x</span></div>
     <div class="row"><label for="off">표시 오프셋</label><input type="range" id="off" min="-100" max="100" step="5" value="0"><span class="val" id="offv">0ms</span></div>
     <div class="row"><label for="hvol">타격음 크기</label><input type="range" id="hvol" min="0" max="150" step="5" value="100"><span class="val" id="hvolv">100%</span></div>
@@ -84,6 +92,7 @@ ${scripts}
         <button class="crl-chip chip on" id="tSound" type="button">타격음</button>
         <button class="crl-chip chip on" id="tGuide" type="button">슬라이드 가이드</button>
         <button class="crl-chip chip" id="tMirror" type="button">미러</button>
+        ${sim ? `<button class="crl-chip chip on" id="tSim" type="button">간접</button><button class="crl-chip chip" id="tSensor" type="button">누른 센서</button>` : ""}
       </div>
     </div>
   </div>
@@ -109,14 +118,24 @@ body.act{height:100dvh;overflow:hidden;background:var(--crl-canvas);padding:calc
 .badge{display:inline-block;font-family:var(--crl-font-mono);font-size:11px;font-weight:500;letter-spacing:.3px;padding:2px 8px;border-radius:var(--crl-radius-inline,6px);background:var(--crl-surface-2);color:var(--crl-ink);margin-right:8px;vertical-align:2px}
 ${Object.entries(DIFF_LABEL).map(([n, name]) => `.badge.d${n}{background:${maimaiDifficulty[name]}}`).join("\n")}
 .stage{flex:1;min-height:160px;container-type:size;display:flex;align-items:center;justify-content:center}
-.stage canvas{display:block;width:min(100cqw,100cqh);height:min(100cqw,100cqh);touch-action:none}
-.bar{display:flex;align-items:center;gap:10px}
+.stage .field{position:relative;width:min(100cqw,100cqh);height:min(100cqw,100cqh)}
+.stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.hud{position:absolute;display:flex;align-items:baseline;gap:5px;font-family:var(--crl-font-mono);font-size:13px;font-weight:500;color:var(--crl-ink);line-height:1.2;white-space:nowrap;pointer-events:none}
+.hud .k{font-size:10.5px;color:var(--crl-dim)}
+.hud-tl{top:0;left:2px}
+.hud-tr{top:0;right:2px}
+.hud-bl{bottom:0;left:2px}
+.hud-bl .k{margin-left:2px}
+.bar{display:flex;align-items:flex-end;gap:10px}
 .play{width:42px;height:42px;flex:0 0 42px;border:0;border-radius:50%;background:var(--crl-accent);color:var(--crl-accent-ink);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .play:hover{background:var(--crl-accent-hover)}
-.seek{flex:1;height:26px;cursor:pointer;display:flex;align-items:center;touch-action:none}
+.seek{flex:1;min-width:0;position:relative;cursor:pointer;display:flex;flex-direction:column;gap:6px;padding-bottom:10px;touch-action:none}
+.dens{width:100%;height:36px;display:block;color:var(--crl-dim);font-family:var(--crl-font-mono);background:var(--crl-canvas-alt);border-radius:8px}
+.dens-play{position:absolute;top:0;left:0;width:2px;height:36px;margin-left:-1px;background:var(--crl-ink);opacity:.7;pointer-events:none}
 .seek-track{width:100%;height:5px;border-radius:3px;background:var(--crl-surface-2);overflow:hidden}
 .seek-fill{height:100%;width:0;background:var(--crl-accent)}
-.time{font-family:var(--crl-font-mono);font-size:12px;color:var(--crl-dim);white-space:nowrap}
+.time{font-family:var(--crl-font-mono);font-size:12px;color:var(--crl-dim);white-space:nowrap;padding-bottom:5px}
+.bar .play{margin-bottom:-4px}
 .opts{display:flex;flex-direction:column;gap:10px;max-height:42dvh;overflow:auto;background:var(--crl-surface);border:1px solid var(--crl-border);border-radius:var(--crl-radius-card,16px);padding:12px 14px}
 .opts[hidden]{display:none}
 .row{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--crl-muted)}
@@ -142,7 +161,7 @@ ${Object.entries(DIFF_LABEL).map(([n, name]) => `.badge.d${n}{background:${maima
 .pitem .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pitem .ar{display:block;font-size:11.5px;color:var(--crl-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pitem .kd{flex:none;font-family:var(--crl-font-mono);font-size:11px;color:var(--crl-dim)}
-@media (max-height:520px){.top .sub{display:none}.wrap{gap:6px}}
+@media (max-height:520px){.top .sub{display:none}.wrap{gap:6px}.dens,.dens-play{display:none}.seek{padding-bottom:0;height:26px;justify-content:center}.bar{align-items:center}.time{padding-bottom:0}.bar .play{margin-bottom:0}}
 `;
 
 /**

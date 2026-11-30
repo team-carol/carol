@@ -14,6 +14,7 @@ import * as os from "os";
 import * as path from "path";
 import * as vm from "vm";
 import { RENDERER_JS } from "../../web/chartRenderer";
+import { playerSim } from "../../web/chartSim";
 import { guideMix } from "../../web/chartSound";
 import type { Chart, ChartNote } from "../../simai/types";
 
@@ -114,7 +115,8 @@ export async function renderChartVideo(data: ChartVideoData, outPath: string, on
   const cv = createCanvas(size, size);
   const ctx = cv.getContext("2d");
   ctx.scale(size / SRC, size / SRC);
-  const sandbox = makeSandbox(ctx, data);
+  // 간접은 영상에서도 켜 둔다(슬라이드 판정 결과를 같이 싣는다 — 웹 플레이어의 기본과 같은 그림)
+  const sandbox = makeSandbox(ctx, { ...data, sim: playerSim(data.id, data.chart) });
   vm.createContext(sandbox);
   vm.runInContext(RENDERER_JS, sandbox);
   sandbox.speedIdx = speed;
