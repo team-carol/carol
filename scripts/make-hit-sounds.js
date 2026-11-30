@@ -1,10 +1,10 @@
 // 보면 플레이어 타격음(assets/sounds/hit.wav)을 합성한다. 녹음·게임 효과음 없이 감쇠 사인(모드)과 걸러 낸 잡음만으로 만든다.
-// 지금 쓰는 소리(2.6.3~)는 answer_high_short — mai-notes 보면 플레이어의 앤서음처럼 울리지 않고 둔탁한 "딱"(answerLike 참고).
+// 지금 쓰는 소리(2.6.4~)는 answer_up5_short(2.6.3 은 두 반음 낮은 answer_high_short) — mai-notes 보면 플레이어의 앤서음처럼 울리지 않고 둔탁한 "딱"(answerLike 참고).
 // 크기는 앞 60ms 의 A 가중 에너지를 2.6.2 까지 쓰던 hit.wav(Kenney rollover2, 62ms)와 같게 맞춘다
 // (chartSound.ts 의 CAROL_HIT_FILE_GAIN·CAROL_TOUCH_GAIN 균형을 그대로 쓰려고).
 //
 //   node scripts/make-hit-sounds.js                         # 후보를 data/sound-candidates/synth/<이름>.wav 로(npm run preview → /sounds 에서 듣기)
-//   node scripts/make-hit-sounds.js --use answer_high_short # 그 후보를 assets/sounds/hit.wav 로도 쓴다
+//   node scripts/make-hit-sounds.js --use answer_up5_short  # 그 후보를 assets/sounds/hit.wav 로도 쓴다
 //
 // 같은 입력이면 늘 같은 파일(잡음은 고정 시드). 소리를 바꿔 hit.wav 를 새로 쓰면 chartVideoQueue.ts 의 RENDER_VERSION 도 올린다.
 
@@ -100,13 +100,14 @@ function answerLike({ f = 1180, tail = 0.12, tailTau = 0.024 } = {}) {
   };
 }
 
-const UP3 = 1180 * 2 ** (3 / 12);
+const UP3 = 1180 * 2 ** (3 / 12), UP5 = 1180 * 2 ** (5 / 12);
 /** 후보. 이름은 파일 이름, label 은 듣기 페이지·안내에 쓴다. lp 는 마지막에 거는 저역 통과(4차) — 6kHz 위를 깎아 둔탁하게. */
 const CANDIDATES = [
   { name: "answer", label: "앤서음 느낌 — mai-notes 와 비슷하게", lp: 6000, make: answerLike() },
   { name: "answer_high", label: "앤서음 느낌, 3반음 높게", lp: 6000, make: answerLike({ f: UP3 }) },
   { name: "answer_short", label: "앤서음 느낌, 꼬리 짧게", lp: 6000, make: answerLike({ tail: 0.07, tailTau: 0.014 }) },
-  { name: "answer_high_short", label: "앤서음 느낌, 3반음 높고 꼬리 짧게(2.6.3~ hit.wav)", lp: 6000, make: answerLike({ f: UP3, tail: 0.07, tailTau: 0.014 }) },
+  { name: "answer_high_short", label: "앤서음 느낌, 3반음 높고 꼬리 짧게(2.6.3 hit.wav)", lp: 6000, make: answerLike({ f: UP3, tail: 0.07, tailTau: 0.014 }) },
+  { name: "answer_up5_short", label: "앤서음 느낌, 5반음 높고 꼬리 짧게(2.6.4~ hit.wav)", lp: 6000, make: answerLike({ f: UP5, tail: 0.07, tailTau: 0.014 }) },
 ];
 
 /** A 가중 곡선(선형 배율). */

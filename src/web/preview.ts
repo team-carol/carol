@@ -320,7 +320,12 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse): Prom
     try { return send(res, 200, m[3].toLowerCase() === "ogg" ? "audio/ogg" : "audio/wav", fs.readFileSync(nodePath.join(SOUND_DIR, m[1], m[2]))); }
     catch { return send(res, 404, "text/plain", ""); }
   }
-  if (get && path === "/chart") return html(res, chartPlayerPage({ id: "preview", title: "Preview Song", artist: "team carol", designer: "carol", level: "13+", difficulty: 4, chart: sampleChart }));
+  if (get && path === "/chart") {
+    // ?inote=<simai 노트 본문> 을 주면 그 보면을 그린다(노트 모양·겹침 순서를 다른 플레이어와 같은 보면으로 견줄 때).
+    const inote = url.searchParams.get("inote");
+    const custom = inote ? parseMaidata(`&title=Preview\n&artist=team carol\n&lv_4=13\n&des_4=carol\n&inote_4=${inote}\n`).charts[4] as Chart | undefined : undefined;
+    return html(res, chartPlayerPage({ id: "preview", title: "Preview Song", artist: "team carol", designer: "carol", level: "13+", difficulty: 4, chart: custom ?? sampleChart }));
+  }
   if (get && path === "/chart/missing") return html(res, chartNotFoundPage("채보를 찾을 수 없습니다", "링크가 잘못됐거나, 업로드된 채보의 보관 기간이 지났습니다."), 404);
 
   // 북마클릿 스크립트

@@ -8,15 +8,16 @@
 //   kind: 'tap' | 'break' | 'slide' | 'touch'
 // 같은 입력이면 늘 같은 결과(잡음은 고정 시드).
 //
-// 지금 쓰는 타격음(2.6.3~): TOUCH 를 뺀 모든 노트는 assets/sounds/hit.wav(scripts/make-hit-sounds.js 합성음 answer_high_short —
+// 지금 쓰는 타격음(2.6.3~): TOUCH 를 뺀 모든 노트는 assets/sounds/hit.wav(scripts/make-hit-sounds.js 합성음. 2.6.4 부터 두 반음 높인 answer_up5_short, 2.6.3 은 answer_high_short —
 // mai-notes 앤서음처럼 울리지 않고 둔탁한 "딱", 크기는 2.6.2 까지의 Kenney rollover2 에 맞춤),
 // TOUCH 는 carolSynth('clap', 'tap'). 브라우저는 carolPlayHit, 풀영상은 guideMix(chartVideo.ts)가 같은 규칙으로 섞는다.
 
 import * as fs from "fs";
 import * as path from "path";
 import * as vm from "vm";
+import * as crypto from "crypto";
 
-export const SOUND_JS = `var SOUND_SETS = {
+const SOUND_JS_BASE = `var SOUND_SETS = {
   beep: '지금 소리 · 사각파 삑',
   click: 'A · 또렷한 클릭',
   clap: 'B · 박수',
@@ -287,6 +288,17 @@ export function hitSoundWav(): Buffer | null {
   }
   return hitWavCache;
 }
+
+/**
+ * 브라우저에 실리는 타격음 코드. 타격음 파일은 브라우저가 하루 동안 캐시하므로, 파일이 바뀌면 주소도 바뀌게
+ * CAROL_HIT.url 에 내용 해시를 붙인다(`/chart/sounds/hit.wav?v=…`). 서버는 경로만 보고 내려준다.
+ */
+export const SOUND_JS = ((): string => {
+  const wav = hitSoundWav();
+  if (!wav) return SOUND_JS_BASE;
+  const v = crypto.createHash("md5").update(wav).digest("hex").slice(0, 8);
+  return SOUND_JS_BASE.replace("url: '" + HIT_SOUND_PATH + "'", "url: '" + HIT_SOUND_PATH + "?v=" + v + "'");
+})();
 
 /** PCM 16비트 WAV → 모노 Float32(채널 평균). 다른 형식이면 null. */
 export function decodeWavMono(buf: Buffer): { sampleRate: number; samples: Float32Array } | null {

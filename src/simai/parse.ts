@@ -6,7 +6,7 @@
 // 파싱은 서버에서만 한다. 브라우저 플레이어에는 결과 Chart 를 JSON 으로 넘긴다.
 
 import type {
-  Chart, ChartNote, ChartStats, BpmEvent, Maidata,
+  Chart, ChartNote, ChartStats, BpmEvent, DivEvent, Maidata,
   SlideBody, SlideGroup, SlideSegment, SlideType, TouchArea,
 } from "./types";
 
@@ -415,6 +415,13 @@ export function parseInote(src: string, defaultBpm: number, offsetSec = 0): Char
   let beat = 0;
   let timeMs = offsetSec * 1000;
   let i = 0;
+  // 분할이 바뀌는 지점. 적지 않고 시작하면 기본값 4. 같은 자리에서 다시 적으면 마지막 것이 남는다.
+  const divEvents: DivEvent[] = [{ timeMs, div: divisor }];
+  const pushDiv = (div: number): void => {
+    const last = divEvents[divEvents.length - 1]!;
+    if (last.timeMs === timeMs) last.div = div;
+    else if (last.div !== div) divEvents.push({ timeMs, div });
+  };
 
   while (i < body.length) {
     const rest = body.slice(i);
@@ -431,8 +438,8 @@ export function parseInote(src: string, defaultBpm: number, offsetSec = 0): Char
     // {분할} 또는 {#초}
     const md = /^\{(#?)(\d+(?:\.\d+)?)\}/.exec(rest);
     if (md) {
-      if (md[1]) stepSec = Number(md[2]);
-      else { divisor = Number(md[2]) || 4; stepSec = 0; }
+      if (md[1]) { stepSec = Number(md[2]); pushDiv(0); }
+      else { divisor = Number(md[2]) || 4; stepSec = 0; pushDiv(divisor); }
       i += md[0].length;
       continue;
     }
@@ -470,6 +477,7 @@ export function parseInote(src: string, defaultBpm: number, offsetSec = 0): Char
   return {
     notes,
     bpmEvents,
+    divEvents,
     bpm: firstBpm,
     durationMs: endOf(notes),
     measures: Math.max(1, Math.ceil(beat / MEASURE_BEATS)),

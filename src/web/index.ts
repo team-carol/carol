@@ -350,13 +350,16 @@ export function startWebServer(port: number): void {
       const startMs = clamp(num("start", 0) * 1000, 0, maxStart);
       const mirror = url.searchParams.get("mirror") === "1";
       const guide = url.searchParams.get("guide") !== "0";
+      const indirect = url.searchParams.get("indirect") !== "0";
+      const sensors = url.searchParams.get("sensors") === "1";
+      const slideSpeed = clamp(num("sspeed", 0), -1, 1);
 
       gifInFlight++;
       try {
         const gif = await renderChartGifAsync(
           { id: row.id, title: row.title, artist: row.artist, designer: row.designer,
             level: row.level, difficulty: row.difficulty, chart },
-          { startMs, durationMs, size, fps, speed, mirror, guide },
+          { startMs, durationMs, size, fps, speed, mirror, guide, indirect, sensors, slideSpeed },
         );
         const safe = (row.title || "chart").replace(/[^\w.-]+/g, "_").slice(0, 40) || "chart";
         res.writeHead(200, {
