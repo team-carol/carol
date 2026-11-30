@@ -183,8 +183,11 @@ ${topbar()}
         <option value="20">20</option>
         <option value="25">25</option>
         <option value="30">30</option>
+        <option value="50">50</option>
       </select>
       <span class="unit">노트 속도·미러는 위 설정</span>
+    </div>
+    <div class="row"><label></label><span class="unit">GIF 는 프레임 간격이 0.01초 단위라 15는 14.3fps, 30은 33.3fps 로 저장됩니다(재생 속도는 그대로). 50이 최대이고 파일이 커집니다.</span>
     </div>
     <div class="gifbar">
       <button class="crl-btn crl-btn--primary" id="gMake" type="button">GIF 만들기</button>

@@ -59,7 +59,7 @@ src/web/
 | `GET /chart?id=TOKEN` | simai 채보 플레이어. 토큰을 아는 사람만 열 수 있고 로그인은 요구하지 않는다. |
 | `GET /chart/gif?id=TOKEN&start&dur&size&fps&speed&mirror&guide` | **폴백 전용** GIF 생성. OffscreenCanvas/Worker 가 없는 브라우저(구형 Safari 등)만 여기로 온다. 서버에서 옵션 클램프(길이 ≤60초, 크기 ≤800px), 동시 실행 `GIF_MAX_CONCURRENT`(2) 초과 시 429. `/chart` 와 `loadChart()` 공유. |
 
-웹 플레이어의 GIF 생성은 기본적으로 **브라우저에서** 한다(`chartGifClient.ts`): 같은 렌더러(`chartRenderer.ts`)를 Web Worker 안 OffscreenCanvas 에 올리고 gifenc(브라우저 dist 를 워커에 인라인)로 인코딩한다 → 서버 CPU 0. 렌더러는 `__RJS`(문자열)로 워커에 넘겨 eval 하고, DATA/opts 는 postMessage 로 준다. Discord 미리보기(`utils/chartGif.ts`)는 별개로 여전히 서버에서 만든다.
+웹 플레이어의 GIF 생성은 기본적으로 **브라우저에서** 한다(`chartGifClient.ts`): 같은 렌더러(`chartRenderer.ts`)를 Web Worker 안 OffscreenCanvas 에 올리고 gifenc(브라우저 dist 를 워커에 인라인)로 인코딩한다 → 서버 CPU 0. 렌더러는 `__RJS`(문자열)로 워커에 넘겨 eval 하고, DATA/opts 는 postMessage 로 준다. Discord 미리보기(`utils/chartGif.ts`)는 별개로 여전히 서버에서 만든다. 프레임 간격은 서버의 `gifFrameMs` 와 같은 식을 워커에도 그대로 둔다(15·20·25·30·50fps, 50 은 브라우저에서만 — 서버 폴백은 30 까지).
 | `GET /privacy`, `GET /terms` | Static legal pages. |
 | `GET /admin/artists?code=ADMIN` | 아티스트 별명·번역(관리 토큰). `POST /api/admin/artists`(추가), `/delete`, `/translation`(아티스트당 번역 1개). 바꾸면 `loadArtistAliases()` 로 메모리 맵을 다시 읽는다. |
 | `POST /api/settings/translate-artists?code=TOKEN` | /설정 "아티스트 이름 번역 표시"(`sessions.translate_artists`). |
