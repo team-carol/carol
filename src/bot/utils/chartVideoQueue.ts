@@ -17,8 +17,9 @@ const RENDER_TIMEOUT_MS = 10 * 60 * 1000;   // 한 곡 10분 넘으면 뭔가 �
  * 영상 모양·소리를 바꾸면 올린다. 완료본 경로에 붙어, 예전 버전으로 만든 영상은 다음 요청 때 새로 만든다(예전 파일은 그때 지운다).
  * 2: 가이드음을 비프에서 타격음(chartSound.ts, 2026-11)으로. 3: hit.wav 를 mai-notes 앤서음 같은 합성음(scripts/make-hit-sounds.js, 2.6.3)으로.
  * 4: 노트 겹침 순서를 MajdataPlay 에, 노트 모양·색을 실기 화면 캡처에 맞춤(탭 링 무늬·별·터치·화살표), 별 탭 회전 속도, 슬라이드 궤적이 남던 버그 수정.
+ * 5: 탭 링의 네 칸 무늬와 별의 그라데이션을 빼고 단색으로, 네 귀퉁이에 BPM·비트·노트 수(2.6.6).
  */
-const RENDER_VERSION = 4;
+const RENDER_VERSION = 5;
 export function videoPath(id: string): string { return path.join(RENDER_DIR, `${id}.v${RENDER_VERSION}.mp4`); }
 
 export interface VideoResult { path: string; bytes: number; }

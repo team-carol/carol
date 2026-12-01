@@ -1,4 +1,6 @@
-import { createCanvas } from "@napi-rs/canvas";
+import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
+import * as fs from "fs";
+import * as path from "path";
 import { GIFEncoder, quantize, applyPalette } from "gifenc";
 import * as vm from "vm";
 import { RENDERER_JS } from "../../web/chartRenderer";
@@ -7,6 +9,31 @@ import type { Chart, ChartNote } from "../../simai/types";
 
 /** 렌더러가 그리는 내부 캔버스 크기. chartRenderer 안에 박혀 있는 값이다. */
 const SRC = 920;
+
+/** 모서리 정보(BPM·비트·노트 수)를 캔버스에 쓸 때의 글꼴 이름. */
+export const HUD_FONT_FAMILY = "CarolHud";
+let hudFontReady: boolean | null = null;
+/**
+ * GIF·영상의 모서리 정보에 쓸 글꼴을 캔버스에 등록한다. 서버(도커)에는 시스템 글꼴이 없어서, 카드용으로 받아 둔
+ * Noto Sans KR(DATA_DIR/fonts, src/fonts.ts 가 처음 켤 때 받는다)을 쓴다. 파일이 아직 없으면 false — 그때는 정보를 그리지 않는다.
+ * 렌더는 워커 스레드에서 돌므로 스레드마다 한 번씩 등록한다.
+ */
+export function ensureHudFont(): boolean {
+  if (hudFontReady !== null) return hudFontReady;
+  try {
+    const file = path.join(process.env.DATA_DIR || ".", "fonts", "NotoSansKR-Bold.ttf");
+    hudFontReady = fs.existsSync(file) && !!GlobalFonts.registerFromPath(file, HUD_FONT_FAMILY);
+  } catch {
+    hudFontReady = false;
+  }
+  return hudFontReady;
+}
+/** 렌더러(vm)에 모서리 정보를 그리도록 알린다. 글꼴을 못 쓰면 그리지 않는다. */
+export function enableHud(sandbox: Record<string, unknown>, on: boolean): void {
+  if (!on || !ensureHudFont()) return;
+  sandbox.HUD_FONT = HUD_FONT_FAMILY;
+  sandbox.hudCanvas = true;
+}
 
 export interface GifOptions {
   /** 잘라낼 구간의 시작(ms). */
@@ -28,6 +55,8 @@ export interface GifOptions {
   sensors?: boolean;
   /** 슬라이드 속도(궤적이 뜨는 때를 옮기는 초, + 는 늦게). 생략 시 0. */
   slideSpeed?: number;
+  /** 네 귀퉁이의 정보(BPM·비트·노트 수)를 그릴지. 생략 시 켜짐. */
+  hud?: boolean;
 }
 
 /**
@@ -153,6 +182,7 @@ export function renderChartGif(
   if (opts.indirect === false) sandbox.simOn = false;
   if (opts.sensors) sandbox.simSensors = true;
   if (opts.slideSpeed) sandbox.slideSpeed = opts.slideSpeed;
+  enableHud(sandbox, opts.hud !== false);
 
   // 프레임을 뽑는 간격 = 파일에 적는 간격(0.01초 단위) → 어느 fps 에서든 실제 속도로 재생된다
   const frameMs = gifFrameMs(opts.fps);
