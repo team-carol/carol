@@ -15,6 +15,7 @@ import * as path from "path";
 import * as vm from "vm";
 import { RENDERER_JS } from "../../web/chartRenderer";
 import { playerSim } from "../../web/chartSim";
+import { enableHud } from "./chartGif";
 import { guideMix } from "../../web/chartSound";
 import type { Chart, ChartNote } from "../../simai/types";
 
@@ -121,6 +122,8 @@ export async function renderChartVideo(data: ChartVideoData, outPath: string, on
   vm.runInContext(RENDERER_JS, sandbox);
   sandbox.speedIdx = speed;
   sandbox.mirror = false;
+  // 네 귀퉁이의 정보(BPM·비트·노트 수)도 영상에 넣는다
+  enableHud(sandbox, true);
   sandbox.sound = false;
 
   // 렌더러가 계산한 리드인 시작점(T0, 0박 시작 채보는 음수). 그 지점부터 그려야
