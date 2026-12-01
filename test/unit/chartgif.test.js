@@ -104,3 +104,73 @@ test("브라우저 GIF 워커도 같은 프레임 간격 식을 쓰고, 웹 플�
   const html = chartPlayerPage({ id: "x", title: "t", artist: "a", designer: "c", level: "13", difficulty: 4, chart: parseInote("(120){4}1,2,3,4,", 120) });
   assert.ok(html.includes('<option value="50">50</option>'));
 });
+
+// 120bpm 에서 {1} 한 칸 = 2초, {16} 한 칸 = 0.125초
+const sparse = (measures) => "{1}" + "1,".repeat(measures);
+const dense = (seconds) => "{16}" + Array.from({ length: seconds * 8 }, (_, i) => (i % 8 + 1) + ",").join("");
+
+test("previewClip: 마지막이 가장 빽빽한 보면은 곡 끝까지 보여 준다(시작은 그대로)", () => {
+  const { previewClip, densePreviewRange } = require("../../dist/bot/utils/chartGif");
+  // 60초 성기게 → 마지막 20초가 16분 연타
+  const c = chartOf("(120)" + sparse(30) + dense(20));
+  const old = densePreviewRange(c, 15000, 30000);
+  // 예전에는 창을 앞으로 당긴 만큼 뒤가 잘려, 마지막 노트 전에 끊겼다
+  assert.ok(old.startMs + old.durationMs < c.durationMs - 1000, "전제: 예전 구간은 끝을 못 담는다");
+  const clip = previewClip(c);
+  assert.equal(clip.startMs, old.startMs);
+  assert.ok(clip.startMs + clip.clipMs >= c.durationMs, `끝(${Math.round(c.durationMs)}ms)까지 가야 하는데 ${clip.startMs + clip.clipMs}ms 에서 끊긴다`);
+});
+
+test("previewClip: 빽빽한 구간이 가운데면 당긴 만큼만 뒤를 붙이고, 곡 끝까지 늘리지 않는다", () => {
+  const { previewClip, densePreviewRange } = require("../../dist/bot/utils/chartGif");
+  const c = chartOf("(120)" + sparse(20) + dense(20) + sparse(30));
+  const old = densePreviewRange(c, 15000, 30000), clip = previewClip(c);
+  assert.equal(clip.startMs, old.startMs);
+  assert.equal(clip.clipMs, Math.round(old.durationMs * 1.15));
+  // 가장 빽빽한 20초(40~60초)가 통째로 들어간다
+  assert.ok(clip.startMs <= 40000 && clip.startMs + clip.clipMs >= 60000 - 200);
+  assert.ok(clip.startMs + clip.clipMs < c.durationMs - 15000);
+});
+
+test("previewClip: 끝까지 보여 주느라 길어져도 시작은 밀지 않고, 길이는 50초를 넘지 않는다", () => {
+  const { previewClip, densePreviewRange, PREVIEW_MAX_MS, PREVIEW_TAIL_MS } = require("../../dist/bot/utils/chartGif");
+  assert.equal(PREVIEW_MAX_MS, 50000);
+  // 빽빽한 구간이 30초보다 길고 그 뒤로 곡이 곧 끝나는 보면: 40초를 넘겨도 고른 시작 그대로 끝까지 간다
+  for (const inote of [sparse(10) + dense(38), sparse(20) + dense(30) + sparse(7)]) {
+    const c = chartOf("(120)" + inote);
+    const clip = previewClip(c);
+    assert.equal(clip.startMs, densePreviewRange(c, 15000, 30000).startMs);
+    assert.ok(clip.clipMs > 40000 && clip.clipMs <= PREVIEW_MAX_MS, `${clip.clipMs}ms`);
+    assert.ok(clip.startMs + clip.clipMs >= c.durationMs);
+  }
+  // 가장 긴 구간(30초 × 1.15 + 끝까지 남은 시간 + 여운)도 상한 안이다
+  assert.ok(30000 * 1.15 + PREVIEW_TAIL_MS + 400 <= PREVIEW_MAX_MS);
+  for (const inote of [dense(120), sparse(10) + dense(48), sparse(40) + dense(49), dense(49)]) {
+    assert.ok(previewClip(chartOf("(120)" + inote)).clipMs <= PREVIEW_MAX_MS);
+  }
+});
+
+test("previewClip: 시작을 직접 정해도 곡이 곧 끝나면 끝까지, 가운데면 고른 길이만큼", () => {
+  const { previewClip, densePreviewRange } = require("../../dist/bot/utils/chartGif");
+  const tail = chartOf("(120)" + sparse(30) + dense(20));
+  const late = previewClip(tail, 70000);
+  assert.ok(late.startMs <= 70000 && late.startMs + late.clipMs >= tail.durationMs);
+  const mid = chartOf("(120)" + sparse(20) + dense(20) + sparse(30));
+  const picked = previewClip(mid, 5000);
+  assert.deepEqual(picked, { startMs: 5000, clipMs: densePreviewRange(mid, 15000, 30000).durationMs });
+  // 곡보다 뒤를 고르면 곡 안으로 당긴다
+  assert.ok(previewClip(mid, 999999).startMs < mid.durationMs);
+});
+
+test("shrinkClip: 첨부 한도를 넘은 만큼 구간을 줄인다. 곡 끝까지 보여 주던 구간은 끝을 지킨다", () => {
+  const { shrinkClip, PREVIEW_MAX_BYTES } = require("../../dist/bot/utils/chartGif");
+  assert.ok(PREVIEW_MAX_BYTES < 10 * 1024 * 1024);
+  // 한도의 1.25배가 나왔으면 길이를 1/1.25 로, 여유 5% 를 더 줄인다
+  const cut = shrinkClip(100000, 40000, Math.round(PREVIEW_MAX_BYTES * 1.25), false);
+  assert.deepEqual(cut, { startMs: 100000, clipMs: 30400 });
+  const kept = shrinkClip(100000, 40000, Math.round(PREVIEW_MAX_BYTES * 1.25), true);
+  assert.equal(kept.clipMs, 30400);
+  assert.equal(kept.startMs + kept.clipMs, 140000, "끝은 그대로");
+  // 한도 안이면 그대로
+  assert.deepEqual(shrinkClip(0, 20000, 1000, true), { startMs: 0, clipMs: 20000 });
+});

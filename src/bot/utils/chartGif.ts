@@ -265,20 +265,77 @@ export type PreviewMeta = {
 };
 
 /**
- * 가장 빽빽한 구간을 15~30초(밀도가 길게 이어질수록 길게, 짧으면 15초) 잘라 미리보기
- * GIF 를 만든다. `/보면`·`/운세` 공용. startOverrideMs 를 주면 그 시각부터 시작하되
- * 클립이 곡을 넘지 않도록 범위 안으로 클램프한다.
+ * 미리보기 길이의 상한. 지금 값으로는 가장 긴 구간이 30초 × 1.15 + 끝까지 15초 + 여운 0.4초 = 49.9초라 걸리는 일이 없고,
+ * 위 값들을 늘렸을 때의 안전선이다. 빽빽한 보면이 400px·15fps 에서 1초에 190~215KB 라 47초를 넘기면 첨부 한도에 닿는데,
+ * 그런 보면은 renderPreviewGif 가 줄여서 다시 만든다.
+ */
+export const PREVIEW_MAX_MS = 50000;
+/** 미리보기가 끝난 뒤 곡이 이만큼도 안 남았으면 끝까지 보여 준다. */
+export const PREVIEW_TAIL_MS = 15000;
+/** 곡이 끝난 뒤 조금 더(마지막 노트의 판정 이펙트가 보이게). */
+const PREVIEW_OUTRO_MS = 400;
+
+/**
+ * 미리보기로 자를 구간. 가장 빽빽한 구간을 15~30초(밀도가 길게 이어질수록 길게) 고른 뒤, 끝이 잘리지 않게 다듬는다.
+ *   - densestStart 는 첫 노트가 날아오는 것부터 보이게 창을 15% 앞으로 당겨 잡는다. 예전에는 길이를 그대로 둬서 그만큼
+ *     가장 빽빽한 창의 뒤쪽이 잘렸다(마지막이 가장 어려운 보면이 클라이맥스 직전에 끊겼다). 당긴 만큼 뒤를 더 붙인다.
+ *   - 그러고도 곡이 곧 끝나면(PREVIEW_TAIL_MS 안) 끝까지 보여 준다.
+ *   - 길이는 PREVIEW_MAX_MS 를 넘지 않는다. 끝까지 보여 주려다 넘치면 시작을 그만큼 뒤로 민다(지금 값으로는 넘칠 일이 없다).
+ * startOverrideMs 를 주면 그 시각부터 시작한다(곡을 넘지 않게 맞춘다). 이때도 곡이 곧 끝나면 끝까지 보여 준다.
+ */
+export function previewClip(chart: Chart, startOverrideMs?: number): { startMs: number; clipMs: number } {
+  const dyn = densePreviewRange(chart, 15000, 30000);
+  const total = Math.max(2000, chart.durationMs);
+  const songEnd = total + PREVIEW_OUTRO_MS;
+  let startMs: number, endMs: number;
+  if (startOverrideMs != null) {
+    startMs = Math.min(Math.max(0, startOverrideMs), Math.max(0, total - dyn.durationMs));
+    endMs = startMs + dyn.durationMs;
+  } else {
+    startMs = Math.min(dyn.startMs, Math.max(0, total - dyn.durationMs));
+    endMs = startMs + dyn.durationMs * 1.15;
+  }
+  if (total - endMs <= PREVIEW_TAIL_MS) endMs = songEnd;
+  endMs = Math.min(endMs, songEnd);
+  if (endMs - startMs > PREVIEW_MAX_MS) {
+    // 끝까지 보여 주는 중이면 시작을 뒤로 밀고, 아니면 뒤를 자른다. 시작을 직접 정했으면 시작은 건드리지 않는다
+    if (startOverrideMs == null && endMs >= songEnd) startMs = endMs - PREVIEW_MAX_MS;
+    else endMs = startMs + PREVIEW_MAX_MS;
+  }
+  return { startMs: Math.round(startMs), clipMs: Math.max(2000, Math.round(endMs - startMs)) };
+}
+
+/** 디스코드 첨부 한도(10MiB)보다 조금 작게 잡은 미리보기 GIF 크기 상한. */
+export const PREVIEW_MAX_BYTES = Math.floor(9.5 * 1024 * 1024);
+/** 한도를 넘었을 때 줄여서 다시 만드는 횟수. */
+const PREVIEW_SHRINK_TRIES = 3;
+/**
+ * 만든 GIF 가 상한을 넘었을 때 다시 만들 구간. 넘은 비율만큼(여유 5%) 길이를 줄인다.
+ * keepEnd 면 끝을 지키고 시작을 뒤로 밀고(곡 끝까지 보여 주던 구간), 아니면 뒤를 자른다.
+ */
+export function shrinkClip(startMs: number, clipMs: number, bytes: number, keepEnd: boolean): { startMs: number; clipMs: number } {
+  const shorter = Math.max(2000, Math.floor(clipMs * PREVIEW_MAX_BYTES / bytes * 0.95));
+  if (shorter >= clipMs) return { startMs, clipMs };
+  return { startMs: keepEnd ? startMs + (clipMs - shorter) : startMs, clipMs: shorter };
+}
+
+/**
+ * 미리보기 GIF 를 만든다(`/보면`·`/운세` 공용). 자르는 구간은 previewClip 이 정한다.
+ * 첨부 한도를 넘는 크기가 나오면(화살표가 많은 보면은 같은 길이에도 크다) 구간을 줄여 다시 만든다(세 번까지, 그래도 넘으면 실패).
  */
 export async function renderPreviewGif(
   meta: PreviewMeta,
   startOverrideMs?: number,
 ): Promise<{ gif: Buffer; startMs: number; clipMs: number }> {
-  const dyn = densePreviewRange(meta.chart, 15000, 30000);
-  const clipMs = Math.min(dyn.durationMs, Math.max(2000, meta.chart.durationMs));
-  const maxStart = Math.max(0, meta.chart.durationMs - clipMs);
-  const startMs = startOverrideMs != null
-    ? Math.min(Math.max(0, startOverrideMs), maxStart)
-    : Math.min(dyn.startMs, maxStart);
-  const gif = await renderChartGifAsync(meta, { ...GIF_DEFAULTS, durationMs: clipMs, startMs });
+  let { startMs, clipMs } = previewClip(meta.chart, startOverrideMs);
+  const keepEnd = startOverrideMs == null && startMs + clipMs >= meta.chart.durationMs;
+  let gif = await renderChartGifAsync(meta, { ...GIF_DEFAULTS, durationMs: clipMs, startMs });
+  // 한 번 줄여도 넘을 수 있다(잘려 나간 쪽이 성긴 구간이면 남은 쪽은 1초당 크기가 더 크다). 그때는 잰 크기로 다시 줄인다.
+  for (let i = 0; i < PREVIEW_SHRINK_TRIES && gif.length > PREVIEW_MAX_BYTES; i++) {
+    ({ startMs, clipMs } = shrinkClip(startMs, clipMs, gif.length, keepEnd));
+    gif = await renderChartGifAsync(meta, { ...GIF_DEFAULTS, durationMs: clipMs, startMs });
+  }
+  // 한도를 넘는 파일을 붙이면 응답 전체가 실패한다. 부르는 쪽은 미리보기 없이 나머지를 보낸다.
+  if (gif.length > PREVIEW_MAX_BYTES) throw new Error("preview gif too large: " + gif.length + " bytes");
   return { gif, startMs, clipMs };
 }
