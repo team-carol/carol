@@ -522,6 +522,106 @@ function padDigits(text: string, width: number, one: string): string {
   return n > 0 && n < width ? one + "\u2007".repeat(width - n - 1) + text : text;
 }
 
+/**
+ * /검색 결과 보기:
+ * - "full"    = 곡마다 카드(재킷·점수표·버튼) 2곡씩. 처음 결과.
+ * - "compact" = 간단히 보기. 곡마다 작은 카드(번호·제목·ST/DX·아티스트, 재킷)와 아래 "자세히 보기" 버튼.
+ * - "one"     = 간단히 보기에서 고른 곡 하나의 카드. 이전·다음은 한 곡씩.
+ */
+export type SearchView = "full" | "compact" | "one";
+/**
+ * 보기별 한 페이지 곡 수. 간단히 보기는 곡마다 컴포넌트 6개(컨테이너·섹션·글·재킷·버튼 줄·버튼)라 4곡 + 머리말 + 버튼 줄(4) = 29개로
+ * 메시지 한도 40개 안에 든다(5곡이면 35개). 자세히 보기(2곡)의 배수라 보기를 오가도 같은 곡들이 한 페이지에 있다.
+ */
+export const SEARCH_PAGE_SIZE: Record<SearchView, number> = { full: 2, compact: 4, one: 1 };
+/** 검색 결과 카드 띠 색: DX 주황·ST 파랑, 모르면 흐린 색. */
+const kindAccent = (kind: string): number => toInt(kind === "DX" ? MAI_KIND_COLOR.DX : kind === "ST" ? MAI_KIND_COLOR.ST : BRAND.dim);
+const SEARCH_VIEW_SUFFIX: Record<SearchView, string> = { full: "", compact: ":c", one: ":o" };
+
+/**
+ * 페이지·보기 버튼 customId: `search:<토큰>:<페이지>` (자세히), `…:c` (간단히), `…:o` (곡 하나, 페이지 = 전체 결과 안 순서).
+ * 자세히 보기는 예전 형식 그대로라 이미 올라간 메시지의 페이지 버튼도 같은 뜻으로 읽힌다.
+ */
+export function searchButtonId(token: string, page: number, view: SearchView): string {
+  return `search:${token}:${page}${SEARCH_VIEW_SUFFIX[view]}`;
+}
+
+export function parseSearchButtonId(customId: string): { token: string; page: number; view: SearchView } | null {
+  const [prefix, token, page, view] = customId.split(":");
+  if (prefix !== "search" || !token) return null;
+  return { token, page: parseInt(page ?? "0") || 0, view: view === "c" ? "compact" : view === "o" ? "one" : "full" };
+}
+
+/** 보기를 바꿀 때 갈 페이지: 지금 페이지의 첫 곡이 들어 있는 다른 보기의 페이지. */
+export function searchViewPage(page: number, from: SearchView, to: SearchView): number {
+  return Math.floor((page * SEARCH_PAGE_SIZE[from]) / SEARCH_PAGE_SIZE[to]);
+}
+
+/**
+ * 결과 맨 아래 버튼 줄: 이전 · 페이지 수 · 다음 (+ 간단히 보기).
+ * 이전·다음은 지금 보기를 그대로 넘겨 페이지를 넘겨도 보기가 유지된다. "간단히 보기"는 자세히 보기가 2페이지 이상일 때
+ * (결과가 3곡 이상)만 두고, 간단히 보기 안에서는 곡마다 "자세히 보기" 버튼이 있어 두지 않는다.
+ * 보기가 다르면 끝(:c·:o)이 달라 customId 가 겹치지 않는다. 페이지 버튼처럼 누구나 누를 수 있고 그 메시지를 고친다.
+ */
+export function searchNavRow(token: string, idx: number, view: SearchView, total: number): ActionRowBuilder<ButtonBuilder> {
+  const totalPages = Math.max(1, Math.ceil(total / SEARCH_PAGE_SIZE[view]));
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setCustomId(searchButtonId(token, idx - 1, view))
+      .setLabel(msg("embed.prev"))
+      .setStyle(ButtonStyle.Secondary)
+      .setDisabled(idx === 0),
+    new ButtonBuilder()
+      .setCustomId("search_noop")
+      .setLabel(`${idx + 1} / ${totalPages}`)
+      .setStyle(ButtonStyle.Primary)
+      .setDisabled(true),
+    new ButtonBuilder()
+      .setCustomId(searchButtonId(token, idx + 1, view))
+      .setLabel(msg("embed.next"))
+      .setStyle(ButtonStyle.Secondary)
+      .setDisabled(idx >= totalPages - 1),
+  );
+  if (view !== "compact" && total > SEARCH_PAGE_SIZE.full) {
+    row.addComponents(
+      new ButtonBuilder()
+        .setCustomId(searchButtonId(token, searchViewPage(idx, view, "compact"), "compact"))
+        .setLabel(msg("searchResult.compactButton"))
+        .setStyle(ButtonStyle.Secondary),
+    );
+  }
+  return row;
+}
+
+/**
+ * 간단히 보기 곡 카드 글: "**번호. 제목** ST/DX 배지" 한 줄과 작은 글씨 아티스트 한 줄(모르면 뺀다). 곡마다 하나.
+ * 번호는 전체 결과 안 순서(start 부터). 배지 이모지 코드가 길어 모두 합쳐 limit 을 넘으면 배지를 "[DX]" 글자로 바꾼다.
+ */
+export function compactSearchTexts(
+  items: { title: string; artist: string | null; kind: string }[],
+  start: number,
+  limit: number,
+  badge: (kind: string) => string = kindEmoji,
+): string[] {
+  const build = (b: (kind: string) => string) =>
+    items.map((x, i) =>
+      msg("searchResult.compactRow", { index: start + i + 1, title: escapeMarkdown(x.title), kind: x.kind ? ` ${b(x.kind)}` : "" })
+      + (x.artist ? "\n" + msg("searchResult.artist", { artist: escapeMarkdown(x.artist) }) : ""),
+    );
+  const texts = build(badge);
+  if (texts.reduce((n, t) => n + t.length, 0) <= limit) return texts;
+  const each = Math.floor(limit / Math.max(1, items.length));
+  return build((k) => `[${k}]`).map((t) => t.slice(0, each));
+}
+
+/** 검색 결과 곡 재킷(첨부용). 기록이 있으면 그 기록의 재킷 주소로, 없으면 곡명·종류로 카탈로그에서 찾는다(jacketBuffer). */
+function searchJacket(title: string, musicKind: string, records: PlayRecord[]): Promise<Buffer | null> {
+  return jacketBuffer(
+    records[0] ??
+      ({ title, diff: "BASIC", level: "?", date: "", jacketUrl: "", musicKind, achievementVal: 0, track: 0, fc: "", sync: "" } as PlayRecord),
+  );
+}
+
 export async function searchResultEmbeds(
   p: NonNullable<Awaited<ReturnType<typeof getCachedProfile>>>,
   userId: string,
@@ -529,13 +629,16 @@ export async function searchResultEmbeds(
   pageIdx: number,
   typeFilter = "",
   token?: string,
+  view: SearchView = "full",
 ): Promise<{
   components: (ContainerBuilder | TextDisplayBuilder | ActionRowBuilder<ButtonBuilder>)[];
   files: AttachmentBuilder[];
   flags: MessageFlags.IsComponentsV2;
   allowedMentions?: typeof NO_PING.allowedMentions;
 }> {
-  // Components V2: 머리말 한 줄("검색어" 에 대한 검색 결과 (@대상)) → 곡마다 컨테이너(제목·재킷·지역/장르/버전, 코드 블록 점수표, 상세·외부 출력 버튼) → 페이지 버튼.
+  // Components V2: 머리말 한 줄("검색어" 에 대한 검색 결과 (@대상)) → 곡마다 컨테이너(제목·재킷·지역/장르/버전, 점수표, 상세·외부 출력 버튼) → 페이지 버튼.
+  // 간단히 보기(view "compact")는 머리말 → 곡마다 작은 컨테이너(번호·제목·ST/DX·아티스트 + 자세히 보기 버튼) → 페이지 버튼.
+  // 곡 하나(view "one")는 자세히 보기와 같은 카드를 한 곡만.
   const records = getClearList(p);
   // 자동완성 목록에서 고른 곡이면 그 곡·종류만, 아니면 검색어로 찾는다(예전과 같이).
   const picked = resolveSongPick(query);
@@ -617,7 +720,7 @@ export async function searchResultEmbeds(
   const ctx = getSearchCtx(ctxToken);
   if (ctx) ctx.groups = keys.map((k) => { const g = byChart.get(k)!; return { title: g.title, musicKind: g.musicKind }; });
 
-  const PAGE_SIZE = 2;
+  const PAGE_SIZE = SEARCH_PAGE_SIZE[view];
   // 컴포넌트 메시지 글자 수 한도(4000)에서 버튼 이름 등을 위한 여유를 뺀 값.
   const TEXT_LIMIT = 3800;
   // 점수표 난이도 배지 칸 수(가장 넓은 ADVANCED·Re:MASTER 배지).
@@ -630,6 +733,50 @@ export async function searchResultEmbeds(
   const DIFF_ORDER = ["BASIC", "ADVANCED", "EXPERT", "MASTER", "Re:MASTER"];
   // 머리말: 카드 위 한 줄에 검색어와 기록 대상을 같이("검색어" 에 대한 검색 결과 (@대상)).
   const author = msg("searchResult.author", { query: shownQuery, type: typeLabel, user: `<@${userId}>` });
+
+  // 간단히 보기: 기록 없이 곡마다 작은 카드(띠 색은 자세히 보기와 같은 ST/DX 색). 섹션 옆자리는 하나라 재킷을 오른쪽에 두고
+  // "자세히 보기"(그 곡 하나의 카드로)는 바로 아래 버튼 줄에 둔다.
+  if (view === "compact") {
+    const pageGroups = pageKeys.map((k) => byChart.get(k)!);
+    const texts = compactSearchTexts(
+      pageGroups.map((g) => {
+        const artistRaw = getSongArtist(g.title);
+        return { title: displayTitle(g.title, translate), artist: artistRaw ? displayArtist(artistRaw, translateArtist) : null, kind: g.musicKind };
+      }),
+      idx * PAGE_SIZE,
+      TEXT_LIMIT - author.length,
+    );
+    const jackets = await Promise.all(pageGroups.map((g) => searchJacket(g.title, g.musicKind, g.records)));
+    const cards = pageGroups.map((g, i) => {
+      const card = new ContainerBuilder().setAccentColor(kindAccent(g.musicKind));
+      const buf = jackets[i];
+      if (buf) {
+        const name = `sjacket${i}.png`;
+        files.push(new AttachmentBuilder(buf, { name }));
+        card.addSectionComponents(
+          new SectionBuilder()
+            .addTextDisplayComponents((t) => t.setContent(texts[i]))
+            .setThumbnailAccessory((t) => t.setURL(`attachment://${name}`)),
+        );
+      } else {
+        card.addTextDisplayComponents((t) => t.setContent(texts[i]));
+      }
+      return card.addActionRowComponents(
+        new ActionRowBuilder<ButtonBuilder>().addComponents(
+          new ButtonBuilder()
+            .setCustomId(searchButtonId(ctxToken, idx * PAGE_SIZE + i, "one"))
+            .setLabel(msg("searchResult.openButton"))
+            .setStyle(ButtonStyle.Secondary),
+        ),
+      );
+    });
+    return {
+      components: [new TextDisplayBuilder().setContent(author), ...cards, searchNavRow(ctxToken, idx, view, keys.length)],
+      files,
+      flags: MessageFlags.IsComponentsV2,
+      ...NO_PING,
+    };
+  }
 
   const built = await Promise.all(
     pageKeys.map(async (key, i) => {
@@ -700,21 +847,7 @@ export async function searchResultEmbeds(
           k++;
         }
       });
-      const buf = await jacketBuffer(
-        all[0] ??
-          ({
-            title,
-            diff: "BASIC",
-            level: "?",
-            date: "",
-            jacketUrl: "",
-            musicKind,
-            achievementVal: 0,
-            track: 0,
-            fc: "",
-            sync: "",
-          } as PlayRecord),
-      );
+      const buf = await searchJacket(title, musicKind, all);
       const ytQuery = encodeURIComponent(
         `maimai ${title} ${musicKind || ""} 外部出力`
           .replace(/\s+/g, " ")
@@ -743,7 +876,7 @@ export async function searchResultEmbeds(
       const heading = msg("searchResult.title", { title: escapeMarkdown(displayTitle(title, translate)), kind })
         + (artist ? "\n" + msg("searchResult.artist", { artist: escapeMarkdown(artist) }) : "")
         + "\n" + regionLine.trimEnd();
-      const container = new ContainerBuilder().setAccentColor(toInt(musicKind === "DX" ? MAI_KIND_COLOR.DX : musicKind === "ST" ? MAI_KIND_COLOR.ST : BRAND.dim));
+      const container = new ContainerBuilder().setAccentColor(kindAccent(musicKind));
       if (buf) {
         const name = `sjacket${i}.png`;
         files.push(new AttachmentBuilder(buf, { name }));
@@ -783,27 +916,11 @@ export async function searchResultEmbeds(
   }
   const containers = built.map((b) => b.container);
 
-  const prevBtn = new ButtonBuilder()
-    .setCustomId(`search:${ctxToken}:${idx - 1}`)
-    .setLabel(msg("embed.prev"))
-    .setStyle(ButtonStyle.Secondary)
-    .setDisabled(idx === 0);
-  const countBtn = new ButtonBuilder()
-    .setCustomId("search_noop")
-    .setLabel(`${idx + 1} / ${totalPages}`)
-    .setStyle(ButtonStyle.Primary)
-    .setDisabled(true);
-  const nextBtn = new ButtonBuilder()
-    .setCustomId(`search:${ctxToken}:${idx + 1}`)
-    .setLabel(msg("embed.next"))
-    .setStyle(ButtonStyle.Secondary)
-    .setDisabled(idx === totalPages - 1);
-
   return {
     components: [
       new TextDisplayBuilder().setContent(author),
       ...containers,
-      new ActionRowBuilder<ButtonBuilder>().addComponents(prevBtn, countBtn, nextBtn),
+      searchNavRow(ctxToken, idx, view, keys.length),
     ],
     files,
     flags: MessageFlags.IsComponentsV2,

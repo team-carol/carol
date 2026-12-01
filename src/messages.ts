@@ -310,6 +310,13 @@ export const MESSAGES = {
   "searchResult.versionSuffix": " ✦ {version}",
   "searchResult.versionPosition": "{version} ✦ {position}",
   "searchResult.detailButton": "상세 보기",
+  // 페이지 버튼 줄 끝의 간단히 보기 버튼(결과가 2페이지 이상일 때만). 간단히 보기 = 곡마다 번호·제목·ST/DX·아티스트 작은 카드
+  "searchResult.compactButton": "간단히 보기",
+  // 간단히 보기에서 곡 카드 아래 버튼. 누르면 그 곡 하나의 카드(기록·점수표)로 바뀐다
+  "searchResult.openButton": "자세히 보기",
+  // 간단히 보기 곡 카드. {index} 전체 결과 안 번호, {kind} ST/DX 배지(앞에 공백 포함). 아래에 아티스트(searchResult.artist)가 붙는다.
+  "searchResult.compactRow": "**{index}. {title}**{kind}",
+  "searchResult.expired": "검색이 만료되었습니다. 다시 검색해 주세요.",
   "stamp.empty": "maishift에 스탬프 카드 정보가 없습니다.",
   "stamp.failed": "maishift에서 스탬프 카드를 불러오지 못했습니다. 잠시 뒤에 다시 시도해 주세요.",
   "trackDetail.expired": "검색이 만료되었습니다. 다시 검색해 주세요.",
