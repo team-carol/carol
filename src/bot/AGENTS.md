@@ -26,7 +26,7 @@ src/bot/
 | 서클 | `commands/circle.ts`, `utils/circle.ts`, `utils/circleCard.ts` | `/서클 [형식]` 은 `profiles.circle_json`(동기화 때 `parseCircle`)을 이미지 카드(기본, 멤버 포인트 포함)나 임베드로. 다음 주 과제곡 예고는 재킷만 오므로 `getTitleByJacket`(카탈로그 재킷이 DX NET 파일명이다)으로 곡명을 찾는다. 카드 부품은 `/프로필` 과 `utils/cardKit.ts` 를 같이 쓴다. 서클 프로필 색상(`circle_profile_color_*.png` → `CircleInfo.color`)은 `utils/circleColors.ts` 의 그라디언트로 카드 이름표·띠, 임베드 테두리색에 쓴다. 이번 달 진행도는 서클 랭킹 페이지(북마클릿 `cr`)의 피라미드 이미지 이름(`circle_ranking_youebest_<색>.png`)에서 읽어 `CircleInfo.progress` 로 둔다. 버튼 `circle:members:<userId>`(멤버 포인트 목록)·`circle:challenge:<userId>`(누른 사람 기록으로 과제곡 `searchResultEmbeds`)는 서클이 공개면 채널에 공개 답장. 과제곡 제목은 보는 사람의 번역 설정을 따른다. `''`=수집 전, `null`=미가입. `sessions.circle_public`(기본 공개)이 꺼져 있으면 남은 못 보고 본인은 ephemeral. `/프로필` 서클 이름도 같은 설정을 따른다. |
 | Guild auto-role setting | `commands/serverSettings.ts` | Admin-only `/서버설정`; button IDs are `serverset:*`. |
 | Profile display | `commands/profile.ts`, `utils/embeds.ts` | Uses cached profile and privacy checks. |
-| Search command | `commands/search.ts`, `utils/embeds.ts` | `search:{userId}:{encodedQuery}:{pageIdx}` buttons. |
+| Search command | `commands/search.ts`, `utils/embeds.ts` | `searchResultEmbeds(…, view)`: 기본(`full`)은 곡마다 카드 2곡, 간단히 보기(`compact`)는 곡마다 작은 컨테이너(번호·제목·ST/DX·아티스트 + 재킷 썸네일, `compactSearchTexts`·`searchJacket`) + 아래 버튼 줄 "자세히 보기" 4곡(`SEARCH_PAGE_SIZE`, 컴포넌트 29개), 그 버튼은 곡 하나 카드(`one`, 이전·다음 한 곡씩)로. 맨 아래 버튼 줄 `searchNavRow` = 이전·페이지 수·다음 + "간단히 보기"(간단히 보기가 아니고 결과가 3곡 이상일 때만). 검색어·필터는 메모리 토큰(`SearchCtx`), 보기는 customId 에만. 보기를 바꾸면 지금 페이지 첫 곡이 들어 있는 페이지로(`searchViewPage`). 누구나 눌러 그 메시지를 고친다. |
 | Rating table/image | `commands/ratingimage.ts` | `/레이팅표` uses PNG cache (maimai DX only). `type` option: maimai DX, S-레이팅 (`src/sRating.ts`, maishift DX scores), other-game conversion (`src/games.ts`). |
 | Bot status | `commands/status.ts` | Operational counts/timestamps. |
 | simai 채보 업로드 | `commands/chart.ts`, `src/simai/parse.ts` | `/보면` 이 maidata.txt 첨부를 파싱해 `simai_charts` 에 저장하고 `/chart?id=` 링크를 준다. 결과는 Components V2 컨테이너(제목·아티스트·버전/장르·재킷, 난이도·상수·BPM 범위, 노트 수·DX 스코어·TAP GREAT/BREAK PERFECT 1개당 손실, 내 기록, 미리보기 GIF, 버튼: 영상 만들기·브라우저에서 재생·외부출력). 구분자는 ✦ 대신 ` / `. 업로드본은 30일 뒤 `runSimaiChartGC` 가 정리. |
@@ -66,7 +66,7 @@ src/bot/
 | `page:` | recent pagination | `page:{userId}:{gameIdx}` |
 | `share:` | recent share button | `share:{userId}:{gameIdx}:{songIdx}` |
 | `rt:` | rating table button | `rt:{userId}` |
-| `search:` | search pagination | `search:{userId}:{encodedQuery}:{pageIdx}` |
+| `search:` | search pagination + 보기 바꾸기 (`utils/embeds.ts` `searchButtonId`/`parseSearchButtonId`) | `search:{token}:{pageIdx}` (자세히, 예전 형식), `search:{token}:{pageIdx}:c` (간단히), `search:{token}:{songIdx}:o` (곡 하나). pageIdx 는 그 보기의 페이지 |
 | `goal:` | `commands/goal.ts` goal list pagination | `goal:{ownerId}:{pageIdx}` (`goal:{ownerId}:page` = inert page counter) |
 | `chartvid:` | `index.ts` 풀영상 버튼 | `chartvid:{chartId}` |
 | `chartact:` | `commands/chart.ts` 디스코드에서 보기(Activity) — `guardSlowAck` 앞에서 처리(첫 응답이 LAUNCH_ACTIVITY) | `chartact:{chartId}` |

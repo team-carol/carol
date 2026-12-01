@@ -9,7 +9,7 @@ import type { Chart } from "../simai/types";
 import * as fsp from "fs";
 import { POLICY_VERSION, policyNoticeText } from "../policy";
 import { PATCH_NOTE_WINDOW_MS, PATCH_NOTE_SHOW_MAX } from "../patchNotes";
-import { recentEmbeds, rtTableEmbed, searchResultEmbeds, getSearchCtx, mapAreaEmbed } from "./utils/embeds";
+import { recentEmbeds, rtTableEmbed, searchResultEmbeds, getSearchCtx, parseSearchButtonId, mapAreaEmbed } from "./utils/embeds";
 
 import { loadConstants } from "../constants";
 import { loadAliases, loadArtistAliases } from "../aliases";
@@ -599,18 +599,17 @@ client.on(Events.InteractionCreate, async (i) => {
       try { await handleTrackButton(i as ButtonInteraction); } catch (e) { console.error("[track-btn]", e); }
       return;
     }
+    // /검색 페이지 버튼·보기 바꾸기(간단히 ↔ 자세히): search:<토큰>:<페이지>[:c]
     if (i.customId.startsWith("search:")) {
       try {
-        const parts = i.customId.split(":");
-        const token = parts[1];
-        const pageIdx = parseInt(parts[2] ?? "0") || 0;
-        const ctx = getSearchCtx(token);
-        if (!ctx) { await (i as ButtonInteraction).reply({ content: "검색이 만료되었습니다. 다시 검색해주세요.", ...EPHEMERAL_REPLY }); return; }
+        const btn = parseSearchButtonId(i.customId);
+        const ctx = btn && getSearchCtx(btn.token);
+        if (!btn || !ctx) { await (i as ButtonInteraction).reply({ content: msg("searchResult.expired"), ...EPHEMERAL_REPLY }); return; }
         const stored = await loadUserSession(ctx.userId);
         if (!stored?.friendCode) { await (i as ButtonInteraction).reply({ content: msg("button.needProfile"), ...EPHEMERAL_REPLY }); return; }
         const cached = await getCachedProfile(stored.friendCode);
         if (!cached) { await (i as ButtonInteraction).reply({ content: msg("button.needProfile"), ...EPHEMERAL_REPLY }); return; }
-        const result = await searchResultEmbeds(cached, ctx.userId, ctx.query, pageIdx, ctx.typeFilter, token);
+        const result = await searchResultEmbeds(cached, ctx.userId, ctx.query, btn.page, ctx.typeFilter, btn.token, btn.view);
         await (i as ButtonInteraction).update(result);
       } catch (e) {
         console.error("[search-btn]", e);
