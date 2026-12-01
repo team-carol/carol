@@ -174,3 +174,73 @@ test("슬라이드 속도: 궤적이 뜨는 때를 노트 속도와 따로 옮�
   assert.equal(shown(1720, 0), true);
   assert.equal(shown(1720, 0.1), false);
 });
+
+// 캔버스에 무엇을 그리는지 기록하는 렌더러 실행 환경.
+function recorder(inote) {
+  const { parseMaidata } = require("../../dist/simai/parse.js");
+  const NL = String.fromCharCode(10);
+  const chart = parseMaidata(["&title=t", "&artist=a", "&lv_4=13", "&des_4=c", "&inote_4=" + inote, ""].join(NL)).charts[4];
+  const log = { conic: 0, texts: [], strokes: new Set(), fonts: new Set() };
+  const noop = () => {};
+  const grad = () => ({ addColorStop: noop });
+  const ctx2d = new Proxy({}, {
+    get: (_, k) => k === "createConicGradient" ? () => { log.conic++; return grad(); }
+      : k === "createRadialGradient" || k === "createLinearGradient" ? grad
+      : k === "fillText" ? (text) => { log.texts.push(String(text)); }
+      : k === "measureText" ? () => ({ width: 10 })
+      : noop,
+    set: (_, k, v) => { if (k === "strokeStyle") log.strokes.add(v); if (k === "font") log.fonts.add(v); return true; },
+  });
+  const el = () => ({ style: {}, classList: { toggle: noop, add: noop, remove: noop }, getBoundingClientRect: () => ({ left: 0, width: 100 }), setPointerCapture: noop, releasePointerCapture: noop, textContent: "", value: "1", files: null, addEventListener: noop });
+  const sb = { DATA: { chart }, document: { getElementById: (id) => id === "cv" ? Object.assign(el(), { getContext: () => ctx2d, width: 920, height: 920 }) : el(), querySelector: el, addEventListener: noop },
+    window: {}, requestAnimationFrame: () => 0, performance: { now: () => 0 }, Audio: function () { return {}; }, URL: {}, Math, console, isNaN, parseFloat, parseInt, String, Number, Array, Object, JSON, Date };
+  vm.createContext(sb); vm.runInContext(RENDERER_JS, sb);
+  vm.runInContext("frameMs = 0; userOffset = 0;", sb);
+  const drawAt = (ms, before) => { log.conic = 0; log.texts.length = 0; log.strokes.clear(); log.fonts.clear(); vm.runInContext((before || "") + "; t = " + ms + "; draw();", sb); return log; };
+  return { sb, drawAt, get: (code) => vm.runInContext(code, sb) };
+}
+
+test("노트 속 무늬는 코드에서 고른다: 기본은 단색, NOTE_SHADING 을 켜면 탭 링의 네 칸 무늬와 별의 그라데이션", () => {
+  // 탭(1900ms 에 화면 안), 슬라이드 별(2000ms 판정)
+  const r = recorder("(120){1},{8}4,,,,2-6[4:1],{1},");
+  assert.equal(r.get("NOTE_SHADING"), false);
+  const flat = r.drawAt(1900);
+  assert.equal(flat.conic, 0, "단색일 때는 원뿔 그라데이션을 만들지 않는다");
+  assert.ok(!flat.strokes.has("#f0feff"), "단색 별의 바깥 테두리는 흰색");
+  const tap = r.drawAt(1900, "NOTE_SHADING = true");
+  assert.ok(tap.conic > 0, "무늬를 켜면 탭 링을 원뿔 그라데이션으로 칠한다");
+  const star = r.drawAt(2350, "NOTE_SHADING = true");
+  assert.ok(star.strokes.has("#f0feff"), "무늬를 켜면 별의 바깥 테두리가 밝은 하늘색");
+  // 원뿔 그라데이션이 없는 브라우저에서도 켤 수 있다(토막으로 칠한다)
+  for (const fn of ["ringShade", "starShade", "mixHex"]) assert.ok(RENDERER_JS.includes("function " + fn + "("), fn);
+  r.drawAt(1900, "NOTE_SHADING = false");
+});
+
+test("모서리 정보(BPM·비트·노트 수)는 hudCanvas 를 켠 화면(GIF·영상)에서만 캔버스에 쓴다", () => {
+  const r = recorder("(150){4}1,2,3,4,{16}1,2,3,4,5,6,7,8,");
+  assert.equal(r.get("hudCanvas"), false);
+  assert.deepEqual(r.drawAt(1700).texts, [], "웹 플레이어·Activity 는 페이지 요소로 보여 주므로 캔버스에 쓰지 않는다");
+  const on = r.drawAt(1700, "hudCanvas = true; HUD_FONT = 'CarolHud'");
+  // 1.7초: 4분 넷(0~1.2초)이 지나고 16분 구간(1.6초~)의 두 번째 노트까지 → 6개, 분할은 16
+  assert.deepEqual(on.texts, ["BPM", "150", "6 / 12", "노트", "16", "비트"]);
+  assert.ok([...on.fonts].every((f) => f.endsWith("px CarolHud")), "서버에서는 등록한 글꼴 이름으로 쓴다");
+});
+
+test("GIF: 모서리 정보는 기본으로 들어가고 hud:false 로 뺄 수 있다. 웹 플레이어의 GIF 만들기에 끄는 버튼이 있다", () => {
+  const { renderChartGif, ensureHudFont } = require("../../dist/bot/utils/chartGif.js");
+  const { parseInote } = require("../../dist/simai/parse.js");
+  const chart = parseInote("(150){4}1,2,3,4,", 150);
+  const data = { id: "x", title: "t", artist: "a", designer: "c", level: "13", difficulty: 4, chart };
+  const opts = { startMs: 0, durationMs: 140, size: 120, fps: 15, speed: 6.5 };
+  const on = renderChartGif(data, opts), off = renderChartGif(data, { ...opts, hud: false });
+  // 글꼴 파일(DATA_DIR/fonts)이 있는 환경에서만 글자가 그려진다. 없으면 둘 다 정보 없이 같은 그림이다
+  if (ensureHudFont()) assert.notDeepEqual(Buffer.from(on), Buffer.from(off));
+  else assert.deepEqual(Buffer.from(on), Buffer.from(off));
+  const { chartPlayerPage } = require("../../dist/web/chartPlayer.js");
+  const html = chartPlayerPage(data);
+  assert.ok(html.includes('<button class="crl-chip chip on" id="gHud" type="button">모서리 정보</button>'));
+  const { gifWorkerSource, GIF_CLIENT_JS } = require("../../dist/web/chartGifClient.js");
+  assert.ok(GIF_CLIENT_JS.includes("hud: !hudChip || hudChip.classList.contains('on')"));
+  const worker = gifWorkerSource() || "";
+  if (worker) assert.ok(worker.includes("self.hudCanvas = opts.hud !== false;"));
+});

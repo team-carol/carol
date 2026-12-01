@@ -368,11 +368,14 @@ function cachedPath(note, k){
 // maimai 의 노트 색: 단일 TAP 은 분홍, EACH 는 노랑, BREAK 는 주황(EACH 여도 안 바뀐다).
 // 슬라이드 머리의 별·궤적 위를 흐르는 별·별 모양 탭은 파랑이다. EACH·BREAK 는 탭과 같다.
 // 색 값은 실기(maimai DX) 화면 캡처에서 잰 것이다. 여기 값은 노트 종류를 가르는 대표색이고(판정 파열·홀드에 쓴다),
-// 노트 속의 짙고 밝은 무늬는 ringShade·starShade·TOUCH_PAL 이 따로 갖는다.
+// 탭 링과 별은 단색이라 이 대표색 그대로 칠하고, 터치 조각의 짙고 밝은 색만 TOUCH_PAL 이 따로 갖는다.
 var C_TAP = '#ff3c96', C_EACH = '#ffe100', C_BREAK = '#ff8a00';
-var C_STAR = '#1e8cff', C_STAR_EACH = '#ffe100';
+var C_STAR = '#38a6ff', C_STAR_EACH = '#ffe100';
 var C_TOUCH = '#12a8ff', C_TOUCH_EACH = '#ffe81a';
 var C_ARROW = '#00f5f5', C_ARROW_EACH = '#ffe81a', C_ARROW_BREAK = '#ff8a00';
+// 노트 속 무늬. false(기본) = 탭 링·별을 단색으로, true = 실기처럼 탭 링의 네 칸 무늬와 별의 그라데이션을 그린다.
+// 실기와 너무 똑같아 보이지 않게 2.6.6 부터 꺼 두었다. 두 그림 모두 코드에 남아 있으니 이 값만 바꾸면 된다.
+var NOTE_SHADING = false;
 var FIELD_BG = '#11111e';
 var TAU = Math.PI * 2;
 
@@ -538,7 +541,7 @@ function glowDot(x, y, r, rgb){
   ctx.fillStyle = g;
   ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
 }
-/** 탭 링 무늬의 짙은 색 → 사이 색 → 밝은 색 (실기 캡처에서 잰 값). */
+/** 탭 링 무늬의 짙은 색 → 사이 색 → 밝은 색 (실기 캡처에서 잰 값). NOTE_SHADING 을 켰을 때만 쓴다. */
 function ringShade(color){
   if (color === C_BREAK) return ['#f03c10', '#fe8202', '#ffc818'];
   if (color === C_EACH) return ['#f9b200', '#fcd400', '#fff905'];
@@ -550,43 +553,48 @@ function mixHex(a, b, f){
   return 'rgb(' + ch(16) + ',' + ch(8) + ',' + ch(0) + ')';
 }
 /**
- * TAP: 속이 뚫린 링. 실기의 링은 네 칸으로 나뉘어, 칸마다 시계 방향으로 짙은 색에서 밝은 색으로 번지고
- * 다음 칸에서 다시 짙어진다(구명튜브 무늬). 칸의 경계는 노트가 놓인 방향(중심 → 노트)에 맞는다.
- * 안팎에 가는 흰 테두리가 있고, 한가운데에는 빛나는 점이 있다.
+ * TAP: 속이 뚫린 링. 안팎에 가는 흰 테두리가 있고, 한가운데에는 빛나는 점이 있다.
+ * 기본은 단색이다. 실기의 링에는 네 칸으로 나뉜 무늬(칸마다 시계 방향으로 짙은 색에서 밝은 색으로 번지고,
+ * 칸의 경계는 노트가 놓인 방향에 맞는다)가 있는데, 게임의 그림을 그대로 옮긴 것처럼 보이지 않게 2.6.6 부터 꺼 두었다.
+ * NOTE_SHADING 을 켜면 그 무늬로 그린다.
  * 구멍은 칠하지 않는다 — 아래 깔린 슬라이드 궤적·레인 호가 그대로 비쳐야 한다.
  */
 function noteDonut(x, y, size, color){
-  var inner = size * TAP_INNER, sh = ringShade(color), w = size * 0.05;
-  var rot = Math.atan2(y - CY, x - CX), k, sd = SHADOW_W * (size / NOTE_R);
+  var inner = size * TAP_INNER, w = size * 0.05, sd = SHADOW_W * (size / NOTE_R), k;
   ctx.beginPath();
   ctx.arc(x, y, size + sd, 0, TAU, false);
   ctx.moveTo(x + Math.max(0, inner - sd), y);
   ctx.arc(x, y, Math.max(0, inner - sd), 0, TAU, true);
   ctx.fillStyle = SHADOW; ctx.fill();
-  if (ctx.createConicGradient){
-    var g = ctx.createConicGradient(rot, x, y);
-    for (k = 0; k < 4; k++){
-      g.addColorStop(k / 4, sh[0]);
-      g.addColorStop(k / 4 + 0.11, sh[1]);
-      g.addColorStop(k / 4 + 0.2, sh[2]);
-      g.addColorStop(k / 4 + 0.2499, sh[2]);
+  if (NOTE_SHADING && !ctx.createConicGradient){
+    // 원뿔 그라데이션이 없는 브라우저: 칸마다 다섯 토막으로 나눠 칠한다
+    var sh2 = ringShade(color), rot2 = Math.atan2(y - CY, x - CX);
+    for (k = 0; k < 20; k++){
+      var f = (k % 5) / 4, a0 = rot2 + k * TAU / 20, a1 = a0 + TAU / 20 + 0.01;
+      ctx.beginPath();
+      ctx.arc(x, y, size, a0, a1, false);
+      ctx.arc(x, y, inner, a1, a0, true);
+      ctx.closePath();
+      ctx.fillStyle = f < 0.5 ? mixHex(sh2[0], sh2[1], f * 2) : mixHex(sh2[1], sh2[2], f * 2 - 1);
+      ctx.fill();
+    }
+  } else {
+    var fill = color;
+    if (NOTE_SHADING){
+      var sh = ringShade(color);
+      fill = ctx.createConicGradient(Math.atan2(y - CY, x - CX), x, y);
+      for (k = 0; k < 4; k++){
+        fill.addColorStop(k / 4, sh[0]);
+        fill.addColorStop(k / 4 + 0.11, sh[1]);
+        fill.addColorStop(k / 4 + 0.2, sh[2]);
+        fill.addColorStop(k / 4 + 0.2499, sh[2]);
+      }
     }
     ctx.beginPath();
     ctx.arc(x, y, size, 0, TAU, false);
     ctx.moveTo(x + inner, y);
     ctx.arc(x, y, inner, 0, TAU, true);   // 반대 방향으로 한 바퀴 → 속이 뚫린다
-    ctx.fillStyle = g; ctx.fill();
-  } else {
-    // 원뿔 그라데이션이 없는 브라우저: 칸마다 다섯 토막으로 나눠 칠한다
-    for (k = 0; k < 20; k++){
-      var f = (k % 5) / 4, a0 = rot + k * TAU / 20, a1 = a0 + TAU / 20 + 0.01;
-      ctx.beginPath();
-      ctx.arc(x, y, size, a0, a1, false);
-      ctx.arc(x, y, inner, a1, a0, true);
-      ctx.closePath();
-      ctx.fillStyle = f < 0.5 ? mixHex(sh[0], sh[1], f * 2) : mixHex(sh[1], sh[2], f * 2 - 1);
-      ctx.fill();
-    }
+    ctx.fillStyle = fill; ctx.fill();
   }
   ctx.lineWidth = w; ctx.strokeStyle = '#fff';
   ctx.beginPath(); ctx.arc(x, y, size - w / 2, 0, TAU); ctx.stroke();
@@ -682,38 +690,44 @@ function starSub(x, y, outer, rot, rev){
   }
   ctx.closePath();
 }
-/** 별의 안쪽 짙은 색 → 가운데 색 → 바깥 밝은 색 → 바깥 테두리 색 (실기 캡처에서 잰 값). */
+/** 별의 안쪽 짙은 색 → 가운데 색 → 바깥 밝은 색 → 바깥 테두리 색 (실기 캡처에서 잰 값, 파랑만 한 단계 밝게). NOTE_SHADING 을 켰을 때만 쓴다. */
 function starShade(color){
   if (color === C_BREAK) return ['#e3261a', '#ff7410', '#ffc02a', '#fff1c0'];
   if (color === C_EACH) return ['#f08c00', '#ffc400', '#fff000', '#fffbd2'];
-  // 파란 별은 어두운 바탕에서 묻히지 않게 실기에서 잰 값보다 한 단계 밝게 쓴다
   return ['#1f72f0', '#38a6ff', '#7fe2ff', '#f0feff'];
 }
 /**
- * 슬라이드 별: 속이 뚫린 별. 실기처럼 안쪽은 짙고 바깥(꼭짓점)으로 갈수록 밝아지며,
- * 바깥에는 밝은 테두리·속 구멍에는 흰 테두리가 있고 한가운데에 빛나는 점이 있다.
+ * 슬라이드 별: 속이 뚫린 별. 안팎에 가는 흰 테두리가 있고 한가운데에 빛나는 점이 있다.
+ * 기본은 단색이다(파란 별은 어두운 바탕에서 묻히지 않게 밝은 파랑, EACH 는 노랑, BREAK 는 주황).
+ * 실기의 별은 안쪽이 짙고 꼭짓점으로 갈수록 밝아지는데, 탭 링과 같은 이유로 2.6.6 부터 꺼 두었다. NOTE_SHADING 을 켜면 그렇게 그린다.
  * '*' 분기 슬라이드의 별은 뒤집힌 별 하나가 더 겹친 모양이다 (star_double).
  */
 function starNote(x, y, size, color, spin, dbl){
-  var rot = spin || 0, hole = size * STAR_HOLE, sh = starShade(color), w = size * 0.06;
-  var g = ctx.createRadialGradient(x, y, size * 0.2, x, y, size * 0.8);
-  g.addColorStop(0, sh[0]); g.addColorStop(0.38, sh[1]); g.addColorStop(1, sh[2]);
+  var rot = spin || 0, hole = size * STAR_HOLE, w = size * 0.06;
+  // 머리를 탭 모양으로 바꾼 슬라이드('@')의 흐르는 별은 탭 색으로 넘어오므로 별 색으로 돌린다
+  var base = (color === C_BREAK || color === C_EACH) ? color : C_STAR;
+  var fill = base, edge = '#fff';
+  if (NOTE_SHADING){
+    var sh = starShade(base);
+    fill = ctx.createRadialGradient(x, y, size * 0.2, x, y, size * 0.8);
+    fill.addColorStop(0, sh[0]); fill.addColorStop(0.38, sh[1]); fill.addColorStop(1, sh[2]);
+    edge = sh[3];
+  }
   var sd = SHADOW_W * (size / STAR_R);
   function one(r0){
     ctx.lineJoin = 'miter'; ctx.lineWidth = w + 2 * sd; ctx.strokeStyle = SHADOW;
     ctx.beginPath(); starSub(x, y, size, r0, false); ctx.stroke();
     ctx.beginPath(); starSub(x, y, hole, r0, false); ctx.stroke();
     ctx.beginPath(); starSub(x, y, size, r0, false); starSub(x, y, hole, r0, true);
-    ctx.fillStyle = g; ctx.fill();
-    ctx.lineWidth = w; ctx.lineJoin = 'miter';
-    ctx.strokeStyle = sh[3];
+    ctx.fillStyle = fill; ctx.fill();
+    ctx.lineWidth = w; ctx.lineJoin = 'miter'; ctx.strokeStyle = edge;
     ctx.beginPath(); starSub(x, y, size, r0, false); ctx.stroke();
     ctx.strokeStyle = '#fff';
     ctx.beginPath(); starSub(x, y, hole, r0, false); ctx.stroke();
   }
   if (dbl) one(rot + Math.PI / 5);
   one(rot);
-  glowDot(x, y, size * 0.22, glowRgb(color === C_TAP ? C_STAR : color));
+  glowDot(x, y, size * 0.22, glowRgb(base));
 }
 function exStar(x, y, size, color, spin, dbl){
   var rot = spin || 0, rgb = exTint(color === C_TAP ? C_STAR : color);
@@ -1183,6 +1197,7 @@ function draw(){
   t += frameMs + userOffset;
   drawNotes();
   t = logical;
+  drawHudCanvas();
   paintBar();
 }
 function drawNotes(){
@@ -1471,19 +1486,54 @@ function divAt(ms){
   while (lo < hi){ var m = (lo + hi + 1) >> 1; if (DIV_EVENTS[m].timeMs <= ms) lo = m; else hi = m - 1; }
   return DIV_EVENTS[lo].div;
 }
-var hudLast = '';
-function paintHud(){
+/** 지금 시각의 구석 정보: BPM 글자, 분할(비트), 지나간 노트 수. */
+function hudValues(){
   var ev = bpmEventAt(t);
   var lo = 0, hi = JUDGE_TIMES.length;
   while (lo < hi){ var m = (lo + hi) >> 1; if (JUDGE_TIMES[m] <= t) lo = m + 1; else hi = m; }
-  var bpmText = String(Math.round(ev.bpm * 100) / 100);
-  var div = divAt(t);
-  var key = bpmText + '|' + div + '|' + lo;
+  return { bpm: String(Math.round(ev.bpm * 100) / 100), div: divAt(t), notes: lo };
+}
+var hudLast = '';
+function paintHud(){
+  var v = hudValues();
+  var key = v.bpm + '|' + v.div + '|' + v.notes;
   if (key === hudLast) return;
   hudLast = key;
-  hudBpm.textContent = bpmText;
-  if (hudDiv) hudDiv.textContent = div ? String(div) : '-';
-  if (hudNotes) hudNotes.textContent = String(lo);
+  hudBpm.textContent = v.bpm;
+  if (hudDiv) hudDiv.textContent = v.div ? String(v.div) : '-';
+  if (hudNotes) hudNotes.textContent = String(v.notes);
+}
+// GIF·영상에는 페이지 요소가 없으므로 같은 정보를 캔버스 네 귀퉁이(판정 원 바깥의 빈 자리)에 직접 쓴다.
+// hudCanvas 는 그리는 쪽(서버 렌더·브라우저 GIF 워커)이 켠다. 웹 플레이어·Activity 화면에서는 끄고 페이지 요소로 보여 준다.
+// HUD_FONT 는 서버에서 등록한 글꼴 이름으로 바꿔 쓴다(서버에는 시스템 글꼴이 없다).
+var hudCanvas = false;
+var HUD_FONT = 'Pretendard, "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+function drawHudCanvas(){
+  if (!hudCanvas) return;
+  var v = hudValues(), pad = 16, big = 32, small = 22, gap = 8;
+  var INK = '#f2edef', DIM = '#8a8087';
+  ctx.save();
+  ctx.textBaseline = 'alphabetic';
+  function seg(text, x, y, size, color, bold){
+    ctx.font = (bold ? '700 ' : '500 ') + size + 'px ' + HUD_FONT;
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+    return ctx.measureText(text).width;
+  }
+  // 왼쪽 위: BPM
+  ctx.textAlign = 'left';
+  var x = pad + seg('BPM', pad, pad + big, small, DIM, false) + gap;
+  seg(v.bpm, x, pad + big, big, INK, true);
+  // 오른쪽 위: 노트 수(오른쪽 끝에서부터 거꾸로 쓴다)
+  ctx.textAlign = 'right';
+  var total = ' / ' + JUDGE_TIMES.length;
+  x = 920 - pad - seg(v.notes + total, 920 - pad, pad + big, big, INK, true) - gap;
+  seg('노트', x, pad + big, small, DIM, false);
+  // 왼쪽 아래: 비트
+  ctx.textAlign = 'left';
+  x = pad + seg(v.div ? String(v.div) : '-', pad, 920 - pad - 6, big, INK, true) + 4;
+  seg('비트', x, 920 - pad - 6, small, DIM, false);
+  ctx.restore();
 }
 
 // 구간별 노트 밀도 그래프(웹 플레이어의 탐색 막대 위). 가로축은 탐색 막대와 같아서 누른 자리로 바로 간다.
