@@ -14,6 +14,7 @@ import { recentEmbeds, rtTableEmbed, searchResultEmbeds, getSearchCtx, parseSear
 import { loadConstants } from "../constants";
 import { loadAliases, loadArtistAliases } from "../aliases";
 import { loadNameTranslations, backfillAreaNames } from "../nameTranslations";
+import { loadFortuneTexts } from "../fortuneTexts";
 import { loadRegistryIndex } from "../simai/registryIndex";
 import { loadMainotesIndex, syncMainotes } from "../mainotes";
 import { mainotesSource } from "../mainotes/source";
@@ -185,6 +186,11 @@ client.once(Events.ClientReady, async (c) => {
     backfillAreaNames().catch((e) => console.error("[names] 지방 이름 수집 실패:", e));
   } catch (e) {
     console.error("[names] 로드 실패:", e);
+  }
+  try {
+    await loadFortuneTexts();
+  } catch (e) {
+    console.error("[운세] 운세 문장 로드 실패(기본 문장을 씀):", e);
   }
   // 서클 공유 이전에 각자 받아 둔 서클로 공유 행을 채운다(이미 있는 행은 그대로). 기다리지 않는다.
   backfillSharedCircles()
@@ -466,6 +472,11 @@ client.on(Events.InteractionCreate, async (i) => {
     }
     if (i.customId.startsWith("rnd:")) {
       try { await random.handleComponent(i); } catch (e) { console.error("[random-btn]", e); }
+      return;
+    }
+    // /운세 "구간별 운세": 누른 사람에게만 그날 구간별 행운의 곡
+    if (i.customId.startsWith("fortune:")) {
+      try { await fortune.handleButton(i); } catch (e) { console.error("[fortune-btn]", e); }
       return;
     }
     if (i.customId.startsWith("plate:")) {

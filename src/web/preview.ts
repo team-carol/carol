@@ -17,6 +17,9 @@ import { optionsPage } from "./optionsPage";
 import { aliasAdminPage } from "./aliasAdminPage";
 import { artistAliasAdminPage } from "./artistAliasAdminPage";
 import { namesAdminPage } from "./namesAdminPage";
+import { fortuneAdminPage } from "./fortuneAdminPage";
+import { fortuneTextsAdminPage } from "./fortuneTextsAdminPage";
+import { FORTUNE_TEXT_KINDS, DEFAULT_FORTUNE_TEXTS, cleanFortuneTexts, validateFortuneTexts, isFortuneTextKind, type FortuneTextKind } from "../fortuneTextDefaults";
 import { messagesAdminPage } from "./messagesAdminPage";
 import { commandsAdminPage } from "./commandsAdminPage";
 import { importBookmarkletPage } from "./importPage";
@@ -89,6 +92,8 @@ const ARTISTS = [
   { artist: "じーざす（ワンダフル☆オポチュニティ！）", songs: ["系ぎて"] },
   { artist: "LeaF", songs: ["Garakuta Doll Play"] },
 ];
+/** 미리보기 "운세 문장" 탭에서 저장한 값(메모리). */
+const previewFortuneTexts = new Map<FortuneTextKind, string[]>();
 let artistAliasSeq = 3;
 const artistAliases: ArtistAliasRow[] = [
   { id: 1, artist: "かめりあ", alias: "카메리아", isTranslation: true },
@@ -222,7 +227,7 @@ function wikiSong(page: number): string {
 function indexPage(): string {
   const groups: [string, [string, string][]][] = [
     ["사용자 페이지", [["/sync", "추가 북마클릿 설치 안내"], ["/settings", "설정"], ["/options", "게임 설정"]]],
-    ["관리 페이지", [["/admin/aliases", "곡 별명"], ["/admin/artists", "아티스트 별명"], ["/admin/names", "이름 번역"], ["/admin/messages", "봇 문구"], ["/admin/commands", "명령어"], ["/admin/import", "채보 등록"], ["/admin/patch-notes", "패치노트"]]],
+    ["관리 페이지", [["/admin/aliases", "곡 별명"], ["/admin/artists", "아티스트 별명"], ["/admin/names", "이름 번역"], ["/admin/fortune", "운세 해설"], ["/admin/fortune-texts", "운세 문장"], ["/admin/messages", "봇 문구"], ["/admin/commands", "명령어"], ["/admin/import", "채보 등록"], ["/admin/patch-notes", "패치노트"]]],
     ["공개 페이지", [["/chart", "채보 플레이어"], ["/chart/missing", "채보 없음"], ["/activity", "Activity 플레이어"], ["/activity?pick=1", "Activity 보면 고르기"], ["/sounds", "효과음 비교"], ["/terms", "이용약관"], ["/privacy", "개인정보처리방침"]]],
     ["북마클릿 오버레이", [["/maimai-mobile/", "가짜 DX NET — 추가 북마클릿·옵션 프리셋"], ["/maimai-mobile/home/userOption/updateUserOption/", "가짜 DX NET 옵션 페이지"], ["/simai/pages/32.html", "가짜 simai wiki — 채보 등록"]]],
   ];
@@ -277,6 +282,15 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse): Prom
     { kind: "area", source: "スカイストリート地方", ko: "", imageUrl: "" },
     { kind: "stamp", source: "でらっくすスタンプ", ko: "", imageUrl: "" },
   ]));
+  if (get && path === "/admin/fortune-texts") return html(res, fortuneTextsAdminPage(TOKEN, FORTUNE_TEXT_KINDS.map((kind) => ({
+    kind, lines: previewFortuneTexts.get(kind) ?? DEFAULT_FORTUNE_TEXTS[kind], custom: previewFortuneTexts.has(kind), defaultCount: DEFAULT_FORTUNE_TEXTS[kind].length,
+  }))));
+  if (get && path === "/admin/fortune") return html(res, fortuneAdminPage(TOKEN, [
+    { title: "PANDORA PARADOXXX", kind: "ST", diff: "Re:MASTER", constant: 15.0, body: "", today: "무지개(극)" },
+    { title: "Xaleid◆scopiX", kind: "DX", diff: "MASTER", constant: 14.9, body: "후반 연타 구간이 핵심입니다. 앞에서 힘을 아껴 두세요.", today: "" },
+    { title: "the EmpErroR", kind: "DX", diff: "Re:MASTER", constant: 14.7, body: "", today: "" },
+    { title: "옛 보면", kind: "DX", diff: "MASTER", constant: null, body: "상수가 내려가 후보에서 빠진 보면의 해설", today: "" },
+  ], { date: "2026년 12월 7일 월요일", lines: ["무지개(극) — PANDORA PARADOXXX [ST] Re:MASTER 15.0", "금 — 系ぎて [DX] MASTER 13.7", "동 — ウミユリ海底譚 [DX] MASTER 12.3"] }));
   if (get && path === "/admin/messages") return html(res, messagesAdminPage(TOKEN, [
     { key: "common.rateLimited", group: "공통", text: "maishift 이용 한도를 넘었습니다. {minutes}분 뒤 다시 시도해 주세요.", def: "maishift 이용 한도를 넘었습니다. {minutes}분 뒤 다시 시도해 주세요.", overridden: false, vars: ["minutes"] },
     { key: "common.notRegistered", group: "공통", text: "먼저 /마이시프트 연동 으로 아이디를 등록해 주세요!", def: "먼저 /마이시프트 연동 으로 아이디를 등록해 주세요.", overridden: true, vars: [] },
@@ -397,6 +411,17 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse): Prom
     artistAliases.push(alias);
     return json(res, { ok: true, alias });
   }
+  if (post && path === "/api/admin/fortune-texts") {
+    // 미리보기: 메모리에만 둔다(DB 없음). 검사는 실제 서버와 같다.
+    const b = await readJson(req);
+    if (!isFortuneTextKind(b.kind) || !Array.isArray(b.lines)) return json(res, { ok: false, error: "invalid_body" });
+    const lines = cleanFortuneTexts((b.lines as unknown[]).map(String));
+    const problem = validateFortuneTexts(b.kind, lines);
+    if (problem) return json(res, { ok: false, error: problem });
+    if (lines.length) previewFortuneTexts.set(b.kind, lines); else previewFortuneTexts.delete(b.kind);
+    return json(res, { ok: true, lines: previewFortuneTexts.get(b.kind) ?? DEFAULT_FORTUNE_TEXTS[b.kind], custom: previewFortuneTexts.has(b.kind) });
+  }
+  if (post && path === "/api/admin/fortune") { const b = await readJson(req); return json(res, { ok: true, body: String(b.body ?? "").trim() }); }
   if (post && path === "/api/admin/names") { const b = await readJson(req); return json(res, { ok: true, ko: String(b.ko ?? "") }); }
   if (post && path === "/api/admin/patch-notes") {
     const b = await readJson(req);

@@ -367,6 +367,12 @@ export function dropMaishiftCache(link: MaishiftLink): void {
   forgetTrackScores(link.handle);
 }
 
+/** 메모리에 받아 둔 레이팅(묻지 않는다 — API 한도를 쓰지 않음). 받아 둔 게 없으면 null. /운세 행운의 곡 달성에 쓴다. */
+export function peekMaishiftRating(link: MaishiftLink): number | null {
+  const e = privateProfiles.has(keyOf(link)) ? null : cache.get(keyOf(link));
+  return e && Number.isFinite(e.rating) ? e.rating : null;
+}
+
 /** 사용자가 maishift 에서 프로필을 비공개로 했다고 확인됐는지. 명령의 "미등록" 안내를 바꾸는 데 쓴다. */
 export function isProfilePrivate(link: MaishiftLink): boolean {
   return privateProfiles.has(keyOf(link));

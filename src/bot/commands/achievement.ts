@@ -1,5 +1,5 @@
 import { SlashCommandBuilder, ChatInputCommandInteraction, MessageFlags, AttachmentBuilder, type RepliableInteraction } from "discord.js";
-import { getDailyAchievementSummaries, getCachedProfile, getUserFriendCode, getTranslateTitles, getMaishiftLink, achievementProfileKeys } from "../../storage";
+import { getDailyAchievementSummaries, getCachedProfile, getUserFriendCode, getTranslateTitles, getMaishiftLink, achievementProfileKeys, getFortuneClear } from "../../storage";
 import { settleMaishiftRecords } from "../../maishift";
 import { hasCarolSync } from "../utils/syncExtras";
 import { koreaPlayDayKey, koreaPlayDayRange } from "../../achievements";
@@ -77,7 +77,12 @@ export async function show(interaction: RepliableInteraction, targetId: string, 
       ? requestedDay
       : koreaPlayDayKey(new Date());
     const { from, to } = koreaPlayDayRange(playDay);
-    const summaries = await getDailyAchievementSummaries(userId, from, to, await achievementProfileKeys(userId));
+    const [summaries, fortuneClear] = await Promise.all([
+      getDailyAchievementSummaries(userId, from, to, await achievementProfileKeys(userId)),
+      // /운세: 그날 내 구간의 행운의 곡에서 낸 성과에 표시를 붙인다(/성과 와 같은 하루 기준, src/fortuneClears.ts).
+      getFortuneClear(userId, playDay).catch(() => null),
+    ]);
+    const fortuneKey = fortuneClear ? `${fortuneClear.title}|${fortuneClear.kind}|${fortuneClear.diff}` : null;
     const records = summaries.map((e) => {
       // record_json에는 원본 스크래핑 당시의 PlayRecord(jacketUrl 포함)가 그대로 들어있다.
       let jacketUrl = "";
@@ -89,7 +94,7 @@ export async function show(interaction: RepliableInteraction, targetId: string, 
         : kstTime(Number(e.playedAt));
       // 재AP(기록을 갱신하지 않은 AP)는 달성률이 오른 게 아니라 (+0.0000%) 를 붙이지 않는다.
       const repeatAp = e.sourceKind === AP_REPEAT_KIND;
-      return { title:e.title, achievement:e.achievementAfter.toFixed(4)+"%", diff:e.diff, level:e.level, date, jacketUrl, musicKind:e.musicKind, achievementVal:Number(e.achievementAfter), track:0, fc:e.fc, sync:e.sync, ratingUp:e.ratingUp ?? undefined, playedAt:Number(e.playedAt), achievementGain:e.achievementGain, ratingGain:e.ratingGain, achievementBefore:repeatAp ? undefined : e.achievementBefore, achievementAfter:e.achievementAfter, levelConstant:e.levelConstant ?? undefined };
+      return { title:e.title, achievement:e.achievementAfter.toFixed(4)+"%", diff:e.diff, level:e.level, date, jacketUrl, musicKind:e.musicKind, achievementVal:Number(e.achievementAfter), track:0, fc:e.fc, sync:e.sync, ratingUp:e.ratingUp ?? undefined, playedAt:Number(e.playedAt), achievementGain:e.achievementGain, ratingGain:e.ratingGain, achievementBefore:repeatAp ? undefined : e.achievementBefore, achievementAfter:e.achievementAfter, levelConstant:e.levelConstant ?? undefined, fortune:fortuneKey === `${e.title}|${e.musicKind}|${e.diff}` };
     });
     console.log(`[성과] 데이터 summaries=${summaries.length} records=${records.length}`);
     if (records.length === 0) {

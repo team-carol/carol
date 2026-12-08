@@ -23,9 +23,9 @@ ${topbar(ADMIN_BADGE)}
 <main class="page">
 ${adminTabs(token, "names")}
 <h1 class="crl-heading-2 page-title">이름 번역</h1>
-<p class="admin-sub">봇이 처음 본 지방 이름과 스탬프 카드 이름이 여기에 쌓입니다. 저장하면 바로 반영되고, 비워서 저장하면 번역을 지웁니다. 사용자가 /설정에서 한국어 번역을 켰을 때만 보입니다.</p>
+<p class="admin-sub">봇이 처음 본 지방 이름·스탬프 카드 이름과 mai-notes 보면 태그가 여기에 쌓입니다. 저장하면 바로 반영되고, 비워서 저장하면 번역을 지웁니다. 지방·스탬프 카드는 사용자가 /설정에서 한국어 번역을 켰을 때만 보이고, 태그는 /운세 해설에 늘 한국어로 들어갑니다.</p>
 <div class="bar">
-<div class="crl-tabs crl-tabs--contained" id="kind"><button data-k="area" class="crl-tab is-active">지방</button><button data-k="stamp" class="crl-tab">스탬프 카드</button></div>
+<div class="crl-tabs crl-tabs--contained" id="kind"><button data-k="area" class="crl-tab is-active">지방</button><button data-k="stamp" class="crl-tab">스탬프 카드</button><button data-k="tag" class="crl-tab">보면 태그</button></div>
 <div class="crl-tabs crl-tabs--contained" id="state"><button data-s="todo" class="crl-tab is-active">번역 안 됨</button><button data-s="all" class="crl-tab">전체</button></div>
 <input class="crl-input" id="q" placeholder="이름 검색">
 </div>
@@ -35,7 +35,7 @@ ${adminTabs(token, "names")}
 <script>
 const TOKEN=${JSON.stringify(token)};
 const ROWS=${JSON.stringify(rows).replace(/</g, "\\u003c")};
-const HINT={area:'지방 이름은 끝 번호를 뗀 이름으로 모읍니다. 번역에도 번호를 빼고 쓰면, 보여 줄 때 번호가 뒤에 붙습니다(예: 메트로폴리스 지방 → 메트로폴리스 지방 7).',stamp:'곡 스탬프 카드는 곡명 번역을 쓰므로 여기에 없습니다.'};
+const HINT={area:'지방 이름은 끝 번호를 뗀 이름으로 모읍니다. 번역에도 번호를 빼고 쓰면, 보여 줄 때 번호가 뒤에 붙습니다(예: 메트로폴리스 지방 → 메트로폴리스 지방 7).',stamp:'곡 스탬프 카드는 곡명 번역을 쓰므로 여기에 없습니다.',tag:'mai-notes 보면 태그입니다. /운세 해설에 들어가며, 처음엔 기본 번역이 들어 있습니다. 비우면 기본 번역(없으면 일본어 이름)이 나갑니다.'};
 let kind="area",state="todo";
 const $=id=>document.getElementById(id);
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}

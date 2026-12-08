@@ -3,6 +3,7 @@ import { getConstantsCache, saveConstantsCache } from "./storage";
 import { setExternalTranslations } from "./aliases";
 import { fetchCatalog, setMaishiftVersionNames, versionCode, versionName as msVersionName, type CatalogSong, type RegionVersion, type RegionChartRow } from "./maishift/catalog";
 import type { PlayRecord, MaimaiServer } from "./scraper";
+import { inFortuneRange, type FortuneChart } from "./fortune";
 
 // 곡·상수 카탈로그는 maishift 곡 목록(국제판 ASIA, 내수판 JAPAN)에서 받는다(예전엔 otoge-db).
 // 하루 한 번만 받아 constants_cache 에 두고 쓴다. 宴(우타게) 보면은 maishift 에 없다.
@@ -176,21 +177,8 @@ export function newSongWindowAt(playDay?: string, server: MaimaiServer = "intl")
   return { min: hit.min, max: hit.max };
 }
 
-const FORTUNE_MIN_CONSTANT = 14.6;
-const FORTUNE_MAX_CONSTANT = 15.1;
-export interface DailyFortuneChart {
-  kind: "ST" | "DX";
-  diff: string;
-  level: number;
-}
-
-export interface DailyFortuneSong {
-  title: string;
-  jacketFile: string | null;
-  charts: DailyFortuneChart[];
-}
-
-let dailyFortuneSongs: DailyFortuneSong[] = [];
+// /운세 후보: 상수 14+~15 보면(src/fortune.ts). 카탈로그를 받거나 캐시를 읽을 때마다 다시 만든다.
+let fortunePool: FortuneChart[] = [];
 
 // 이미 존재하는 키는 덮어쓰지 않음 → 먼저 채운 쪽(국제판)이 우선
 function ingest(data: CatalogSong[]): void {
@@ -214,44 +202,20 @@ function toConstantMap(data: CatalogSong[]): Map<string, number> {
   return m;
 }
 
-function diffRank(diff: string): number {
-  switch (diff) {
-    case "Re:MASTER": return 4;
-    case "MASTER": return 3;
-    case "EXPERT": return 2;
-    case "ADVANCED": return 1;
-    default: return 0;
+function rebuildFortunePool(): void {
+  const pool: FortuneChart[] = [];
+  for (const [key, constant] of constantMap.entries()) {
+    if (!inFortuneRange(constant)) continue;
+    const [title, kindRaw, diff] = key.split("|");
+    if (!title || !kindRaw || !diff || isUtageSong(title)) continue;
+    pool.push({ title, kind: kindRaw === "DX" ? "DX" : "ST", diff, constant });
   }
+  fortunePool = pool;
 }
 
-function rebuildDailyFortuneSongs(): void {
-  const grouped = new Map<string, DailyFortuneSong>();
-  for (const [key, level] of constantMap.entries()) {
-    if (level < FORTUNE_MIN_CONSTANT || level >= FORTUNE_MAX_CONSTANT) continue;
-    const [title, kindRaw, diff] = key.split("|");
-    if (!title || !kindRaw || !diff) continue;
-    const kind = kindRaw === "DX" ? "DX" : "ST";
-    const existing = grouped.get(title) ?? {
-      title,
-      jacketFile: jacketMap.get(title) ?? null,
-      charts: [],
-    };
-    existing.charts.push({ kind, diff, level });
-    grouped.set(title, existing);
-  }
-
-  dailyFortuneSongs = Array.from(grouped.values())
-    .map((song) => ({
-      ...song,
-      charts: song.charts
-        .slice()
-        .sort((a, b) => {
-          if (b.level !== a.level) return b.level - a.level;
-          if (a.kind !== b.kind) return a.kind === "DX" ? -1 : 1;
-          return diffRank(b.diff) - diffRank(a.diff);
-        }),
-    }))
-    .sort((a, b) => a.title.localeCompare(b.title, "en"));
+/** /운세 후보 보면(상수 14+~15). 국제판 상수가 우선이다(constantMap). */
+export function getFortunePool(): FortuneChart[] {
+  return fortunePool;
 }
 
 interface ConstantsCache {
@@ -299,7 +263,7 @@ function applyCache(data: string): { fresh: boolean } {
   setFolders(parsed.folderIntl ?? null, parsed.folderJp ?? null);
   setRegionVersions(parsed.versionsIntl ?? [], parsed.versionsJp ?? []);
   setRegionCharts(parsed.chartsIntl ?? [], parsed.chartsJp ?? []);
-  rebuildDailyFortuneSongs();
+  rebuildFortunePool();
   // 보면 번호·버전 폴더 순서·버전 목록·보면 종류별 버전·지역별 보면 목록이 없는 옛 캐시면 새로 받는다.
   return { fresh: parsed.source === "maishift-api" && !!parsed.trackIds && !!parsed.folderIntl && !!parsed.versionsIntl?.length && !!parsed.jpKindVersions && !!parsed.chartsIntl?.length };
 }
@@ -370,7 +334,7 @@ export async function loadConstants(): Promise<void> {
       chartsIntl: chartRowsIntl,
       chartsJp: chartRowsJp,
     } satisfies ConstantsCache));
-    rebuildDailyFortuneSongs();
+    rebuildFortunePool();
   } catch (e) {
     console.error("[constants] 로드 실패:", e);
     if (dbCache) {
@@ -702,34 +666,6 @@ export function constantToDisplayLevel(c: number): string {
   const floor = Math.floor(c);
   const tenths = Math.round((c - floor) * 10);
   return tenths >= 6 ? `${floor}+` : `${floor}`;
-}
-
-function seoulDateKey(date: Date): string {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Seoul",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-  const year = parts.find((p) => p.type === "year")?.value ?? "0000";
-  const month = parts.find((p) => p.type === "month")?.value ?? "00";
-  const day = parts.find((p) => p.type === "day")?.value ?? "00";
-  return `${year}-${month}-${day}`;
-}
-
-function hashString(input: string): number {
-  let hash = 0x811c9dc5;
-  for (const ch of input) {
-    hash ^= ch.codePointAt(0) ?? 0;
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return hash >>> 0;
-}
-
-export function getDailyFortuneSong(userId: string, date: Date = new Date()): DailyFortuneSong | null {
-  if (dailyFortuneSongs.length === 0) return null;
-  const index = hashString(`${userId}|${seoulDateKey(date)}`) % dailyFortuneSongs.length;
-  return dailyFortuneSongs[index] ?? null;
 }
 
 // exact=true면 DX↔ST 상호 폴백을 하지 않는다(해당 채보의 실제 존재 여부 확인용).

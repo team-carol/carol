@@ -16,6 +16,7 @@ import {
 } from "../storage";
 import { hasValidRecordDate, recordPlayedAt, koreaPlayDayKey } from "../achievements";
 import { evaluateGoal, GOAL_KINDS, type GoalKind } from "../goals";
+import { noteFortuneClears, clearEventsOf } from "../fortuneClears";
 
 export interface MaishiftUpdate {
   link: MaishiftLink;
@@ -89,6 +90,10 @@ async function applyForUser(u: MaishiftUpdate, discordUserId: string, profileKey
     });
     await saveAchievementPlayEventLogBatch(events, now);
     console.log(`[maishift] 성과 ${events.length}건 key=${profileKey}`);
+    // /운세: 이 업로드로 레이팅이 지난 구간(오른 만큼 되돌린 값 → 지금 값)의 행운의 곡에서 낸 성과면 남긴다.
+    const gained = [...gains.values()].reduce((s, g) => s + Math.max(0, g || 0), 0);
+    await noteFortuneClears(discordUserId, clearEventsOf(events), u.rating - gained, u.rating)
+      .catch((e) => console.error("[운세] 행운의 곡 달성 기록 실패:", e));
   }
   // 다시 한 AP: 이번 반영으로 막 AP 가 된 보면을 그 뒤 더 낮게 다시 AP 한 판처럼, 기록 비교로는 생기지 않는 성과
   // (src/apRepeat.ts). 판마다의 결과는 캐롤봇 최근 플레이 기록에만 있다. 첫 비교(기준만 채움)에서는 하지 않는다.
@@ -96,7 +101,11 @@ async function applyForUser(u: MaishiftUpdate, discordUserId: string, profileKey
     const stored = await getStoredProfile(profileKey);
     const best = new Map(u.records.map((r) => [chartKey(r), { achievementVal: r.achievementVal, fc: r.fc }]));
     const added = await saveRepeatApEvents(profileKey, playHistoryOf(stored?.recentJson), await achievementProfileKeys(discordUserId), best);
-    if (added) console.log(`[maishift] 재AP 성과 ${added}건 key=${profileKey}`);
+    if (added.length) {
+      console.log(`[maishift] 재AP 성과 ${added.length}건 key=${profileKey}`);
+      await noteFortuneClears(discordUserId, clearEventsOf(added), u.rating, u.rating)
+        .catch((e) => console.error("[운세] 행운의 곡 달성 기록 실패:", e));
+    }
   }
 
   const goals = await listGoals(discordUserId);

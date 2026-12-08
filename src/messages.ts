@@ -222,9 +222,72 @@ export const MESSAGES = {
   "status.userCountValue": "{count}명",
   "status.lastSync": "마지막 동기화",
 
-  // ── /오늘의곡 ───────────────────────────────────────────────────────────
+  // ── /운세 (src/fortune.ts) ──────────────────────────────────────────────
   "fortune.noSongs": "오늘의 운세를 만들 곡을 찾지 못했습니다. 곡 데이터를 다시 불러와 주세요.",
-  "fortune.header": "## 오늘의 운세\n-# {date}",
+  // 레이팅 구간 이름(게임 레이팅 단계 기준 6구간, 2026-12-08 사용자 요청 — 무지개·무지개(극)은 별 단계를 합치고 동 미만은 동에 넣음)
+  "fortune.tier.hyper": "무지개(극)",
+  "fortune.tier.rainbow": "무지개",
+  "fortune.tier.platinum": "백금",
+  "fortune.tier.gold": "금",
+  "fortune.tier.silver": "은",
+  "fortune.tier.bronze": "동",
+  "fortune.range.between": "레이팅 {min} ~ {max}",
+  "fortune.range.above": "레이팅 {min} 이상",
+  "fortune.range.below": "레이팅 {max} 미만",
+  "fortune.levels": "상수 {low} ~ {high}",
+  // 카드 위: 구간 운세(src/fortune.ts fortuneLuck — 같은 날 같은 구간이면 모두 같다). 가운뎃점(·)은 쓰지 않는다(2026-12-07 사용자 요청).
+  // 오하아사 봇 카드를 참고해(2026-12-08 사용자) 덩어리마다 빈 줄로 나누고 이름표는 인용 막대(>)·굵게. 날짜·레이팅 범위는 넣지 않는다(같은 날 사용자 요청).
+  // {tier} 는 구간 이름, {rank} 는 그날 구간 등수(1~6, 같은 날이면 모두에게 같다 — 2026-12-08 사용자 요청으로 종합운 별점 대신)
+  "fortune.cardTitle": "### 오늘의 레이팅 구간별 운세",
+  "fortune.tierLine": "> **{tier}**",
+  "fortune.rank": "**{rank}위**",
+  // 럭키 아이템과 조심할 것 문장 앞에 붙는 모양. {text} 는 관리 페이지 "운세 문장" 탭의 문장(src/fortuneTexts.ts) — 한마디와 문장 자체는
+  // 거기서 고치고 개수도 바꾼다(2026-12-08 사용자 요청). 행운의 곡에 알 수 있는 특징이 없으면 조심할 것 줄은 빠진다
+  "fortune.luckLine.button": "> 🍀 {text}",
+  "fortune.luckLine.color": "> 🎨 {text}",
+  "fortune.luckLine.caution": "> ⚠️ {text}",
+  // 조심할 것: 행운의 곡에 mai-notes 태그가 없을 때 노트 수로 본 특징(src/fortune.ts chartCaution)
+  "fortune.caution.dense": "몰아치는 물량",
+  "fortune.caution.long": "길게 이어지는 후반",
+  "fortune.caution.slide": "많은 슬라이드",
+  "fortune.caution.touch": "터치 노트",
+  "fortune.caution.break": "BREAK",
+  "fortune.caution.hold": "홀드 떼는 타이밍",
+  "fortune.caution.bpmChange": "BPM 변화",
+  "fortune.caution.fast": "빠른 BPM",
+  // 행운의 곡(그 구간 레벨대 보면 하나). 곡 제목 위 한 줄
+  "fortune.luckySong": "-# 🎵 오늘의 행운의 곡",
+  // 행운의 곡 작은 글씨 줄: 곡 옆에는 BPM / 노트 수 / 길이, 미리보기 아래에는 특징(태그면 끝에 출처)
+  "fortune.facts": "-# {facts}",
+  "fortune.traitCredit": "{trait} (태그 출처 mai-notes)",
+  // 조심할 것에만 태그를 썼을 때(운영자 한마디가 있어 특징 줄이 없을 때) 맨 아래에 붙는 출처
+  "fortune.tagCredit": "태그 출처 mai-notes",
+  // 행운의 곡에서 성과를 냈을 때(fortune_clears). {fc} 는 새로 얻은 FC/AP 마크(없으면 빈칸)
+  "fortune.cleared": "🎉 **행운을 잡았어요!** {before}% → {after}% {fc}",
+  "fortune.clearedSame": "🎉 **행운을 잡았어요!** {after}% {fc}",
+  "fortune.clearStats": "-# 행운의 곡 누적 {total}회, {streak}일 연속",
+  // "구간별 운세" 버튼 → 누른 사람에게만 6구간 목록, 한 구간 한 줄. 이모지 없이 글자만(모바일 줄바꿈 때문에, 사용자 요청).
+  // /검색 처럼 열을 맞춘다: {rating} 은 그 구간의 시작 레이팅(오른쪽 정렬), {constant} 는 상수(뒤를 채움), 곡명은 맨 끝(길면 줄임).
+  // {kind} 는 ST 또는 DX
+  "fortune.tiersButton": "구간별 운세",
+  // 카드의 외부 출력 옆 버튼. 누른 사람의 기록으로 행운의 곡 /검색 결과를 채널에 띄운다(/서클 "서클 챌린지" 버튼처럼)
+  "fortune.songButton": "행운의 곡",
+  "fortune.tiersTitle": "### 구간별 행운의 곡\n-# {date}\n-# 레이팅 / 난이도 / 제목",
+  "fortune.tiersRow": "{rating} {constant} {title} [{kind}]",
+  "fortune.expired": "그날의 운세는 더 이상 볼 수 없습니다. `/운세`로 오늘의 운세를 확인해 주세요.",
+  // 행운의 곡 특징(운영자가 쓴 한마디가 없을 때, src/fortune.ts chartTrait): 태그가 있으면 태그, 없으면 노트 수로 본 특징 하나
+  "fortune.auto.lengthMinSec": "{min}분 {sec}초",
+  "fortune.auto.lengthSec": "{sec}초",
+  // {tags} 는 "연타, 트릴" 처럼 한국어 이름(/관리 → 이름 번역 "보면 태그"), {ga} 는 이/가
+  "fortune.trait.tags": "{tags}{ga} 특징인 보면",
+  "fortune.trait.dense": "초당 노트 {nps}개의 물량 보면",
+  "fortune.trait.long": "{length} 이어지는 긴 곡",
+  "fortune.trait.slide": "슬라이드가 {pct}%인 보면",
+  "fortune.trait.touch": "터치 노트가 {count}개인 보면",
+  "fortune.trait.break": "BREAK 가 {count}개인 보면",
+  "fortune.trait.hold": "홀드가 많은 보면",
+  "fortune.trait.bpmChange": "BPM 이 바뀌는 보면",
+  "fortune.trait.fast": "빠른 곡",
 
   // ── /레이팅계산기 ─────────────────────────────────────────────────────────
   "ratingcalc.title": "레이팅 계산기",
@@ -742,6 +805,8 @@ export const MESSAGES = {
   "achievementCard.ratingUp": "rating +{value}",
   "achievementCard.rating": "rating {value}",
   "achievementCard.ratingUnknown": "rating —",
+  // 그날 /운세 내 구간의 곡에서 낸 성과에 붙는 표시
+  "achievementCard.fortune": "행운의 곡",
 
   "ratingCard.sectionNew": "NEW",
   "ratingCard.sectionOthers": "OTHERS",
