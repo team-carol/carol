@@ -16,7 +16,8 @@
  */
 import {
   SlashCommandBuilder, ChatInputCommandInteraction, ButtonInteraction, AttachmentBuilder, ContainerBuilder, MessageFlags,
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, SeparatorSpacingSize, escapeMarkdown,
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, SeparatorSpacingSize, escapeMarkdown, StringSelectMenuBuilder,
+  type StringSelectMenuInteraction,
 } from "discord.js";
 import { toInt, color } from "@team-carol/design-system";
 import {
@@ -40,7 +41,8 @@ import { msg } from "../../messages";
 import { fortuneOfDay } from "../../fortuneDaily";
 import {
   fortuneTier, fortuneTierOf, fortuneEntry, tierName, chartTrait, chartCaution, chartFacts,
-  fortuneChartKey, fortuneDay, fortuneDateText, clearStreak, clipTitle, fortuneLuck, fillText,
+  fortuneChartKey, fortuneDay, fortuneDateText, clearStreak, clipTitle, fortuneLuck, fillText, fortuneRanking, tierRangeText,
+  FORTUNE_TIERS,
   type DailyFortune, type FortuneEntry, type FortuneChart, type FortuneChartFacts, type FortuneTierId, type FortuneTag,
 } from "../../fortune";
 import { chartTags } from "../../mainotes";
@@ -192,6 +194,8 @@ interface CardInput {
   stats: { total: number; streak: number };
   /** 외부 출력 옆 버튼(행운의 곡, 구간별 운세) */
   buttons: ButtonBuilder[];
+  /** 버튼 줄 위 "다른 구간 운세 보기" 드롭다운 */
+  menu?: ActionRowBuilder<StringSelectMenuBuilder>;
 }
 
 async function fortuneCard(x: CardInput): Promise<{ card: ContainerBuilder; files: AttachmentBuilder[] }> {
@@ -233,6 +237,7 @@ async function fortuneCard(x: CardInput): Promise<{ card: ContainerBuilder; file
     lines,
     ...(body ? { body } : {}),
     buttons: x.buttons,
+    ...(x.menu ? { menus: [x.menu] } : {}),
     ...(assets.gif ? { image: "preview.gif" } : {}),
   }, jacket);
   return { card, files };
@@ -247,6 +252,23 @@ export const data = new SlashCommandBuilder()
  * 다시 붙는다(목록·버튼 처리 `tiersContainer`·`handleButton`·라우터는 그대로 둔다).
  */
 export const SHOW_TIERS_BUTTON = false;
+
+/**
+ * "다른 구간 운세 보기" 드롭다운(`fortune:tier:<YYYYMMDD>`, 2026-12-08 사용자 요청 — 오하아사 봇의 "다른 별자리 운세 보기"처럼).
+ * 6구간을 높은 구간부터, 설명에 레이팅 범위와 그날 등수. 고르면 고른 사람에게만 그 구간 카드(handleSelect).
+ */
+export function otherTiersMenu(day: string): ActionRowBuilder<StringSelectMenuBuilder> {
+  const ranking = fortuneRanking(day);
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId(`fortune:tier:${day.replace(/-/g, "")}`)
+    .setPlaceholder(msg("fortune.otherTiers"))
+    .addOptions(FORTUNE_TIERS.map((t) => ({
+      label: tierName(t.id),
+      value: t.id,
+      description: msg("fortune.tierOption", { range: tierRangeText(t.id), rank: ranking.indexOf(t.id) + 1 }),
+    })));
+  return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu);
+}
 
 /**
  * "행운의 곡" 버튼(`fortune:song:<곡 고르기 해시 10자>`, 2026-12-08 사용자 요청 — /서클 의 "서클 챌린지" 버튼처럼).
@@ -309,6 +331,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
   });
   const shown = await fortuneCard({
     day, entry, translate, clear, stats: clearStreak(days, day), buttons: [luckySongButton(entry.chart), ...tiersButtons(day)],
+    menu: otherTiersMenu(day),
   });
   await interaction.editReply({
     components: [shown.card],
@@ -379,4 +402,39 @@ async function showLuckySong(i: ButtonInteraction, pick: string): Promise<void> 
     console.error("[운세] 행운의 곡 검색 실패:", e);
     await i.editReply({ content: msg("search.failed") }).catch(() => {});
   }
+}
+
+/**
+ * "다른 구간 운세 보기" 드롭다운(`fortune:tier:<YYYYMMDD>`): 고른 사람에게만 그 구간 카드(운세 + 행운의 곡, 같은 드롭다운 포함).
+ * 공개 카드에서 고르면 새 비공개 답장, 그 비공개 카드에서 다시 고르면 그 카드를 바꾼다(메시지가 쌓이지 않게).
+ * 누구나 고를 수 있다(연동하지 않아도 — 운세는 구간마다 같다). 누적·연속은 그 사람의 구간을 몰라 넣지 않고,
+ * 그 곡을 해냈으면 그 기록만 붙인다. 지난 날은 저장된 배정만(30일).
+ */
+export async function handleSelect(i: StringSelectMenuInteraction): Promise<void> {
+  const m = /^fortune:tier:(\d{4})(\d{2})(\d{2})$/.exec(i.customId);
+  const tier = fortuneTier(i.values[0] ?? "");
+  if (!m || !tier) return;
+  const day = `${m[1]}-${m[2]}-${m[3]}`;
+  const inPlace = i.message.flags.has(MessageFlags.Ephemeral);
+  if (inPlace) await i.deferUpdate();
+  else await i.deferReply({ flags: MessageFlags.Ephemeral });
+  const [fortune, translate, clear] = await Promise.all([
+    fortuneOfDay(day, day === fortuneDay()).catch((e) => {
+      console.error("[운세] 배정 읽기 실패:", e);
+      return null;
+    }),
+    getTranslateTitles(i.user.id),
+    getFortuneClear(i.user.id, day).catch(() => null),
+  ]);
+  const entry = fortune ? fortuneEntry(fortune, tier.id) : null;
+  if (!entry) {
+    if (inPlace) await i.followUp({ content: msg("fortune.expired"), flags: MessageFlags.Ephemeral });
+    else await i.editReply({ content: msg("fortune.expired") });
+    return;
+  }
+  const shown = await fortuneCard({
+    day, entry, translate, clear, stats: { total: 0, streak: 0 }, buttons: [luckySongButton(entry.chart)], menu: otherTiersMenu(day),
+  });
+  // 바꿀 때는 예전 첨부(재킷·미리보기)를 지우고 새로 붙인다.
+  await i.editReply({ components: [shown.card], files: shown.files, attachments: [], flags: MessageFlags.IsComponentsV2 });
 }

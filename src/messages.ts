@@ -270,6 +270,10 @@ export const MESSAGES = {
   // /검색 처럼 열을 맞춘다: {rating} 은 그 구간의 시작 레이팅(오른쪽 정렬), {constant} 는 상수(뒤를 채움), 곡명은 맨 끝(길면 줄임).
   // {kind} 는 ST 또는 DX
   "fortune.tiersButton": "구간별 운세",
+  // 카드 아래 드롭다운(오하아사 봇의 "다른 별자리 운세 보기"처럼). 고르면 고른 사람에게만 그 구간 카드.
+  // 항목 설명: {range} 는 레이팅 범위, {rank} 는 그날 등수
+  "fortune.otherTiers": "다른 구간 운세 보기",
+  "fortune.tierOption": "{range}, {rank}위",
   // 카드의 외부 출력 옆 버튼. 누른 사람의 기록으로 행운의 곡 /검색 결과를 채널에 띄운다(/서클 "서클 챌린지" 버튼처럼)
   "fortune.songButton": "행운의 곡",
   "fortune.tiersTitle": "### 구간별 행운의 곡\n-# {date}\n-# 레이팅 / 난이도 / 제목",

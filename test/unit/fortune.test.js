@@ -412,3 +412,21 @@ test("행운의 곡 버튼: /검색 자동완성과 같은 곡 고르기 해시�
   assert.equal(`#${dx.custom_id.split(":")[2]}`, songPickValue("ウミユリ海底譚", "DX"));
   assert.notEqual(dx.custom_id, st.custom_id, "ST 와 DX 는 다른 곡");
 });
+
+test("다른 구간 운세 보기 드롭다운: 6구간(높은 구간부터), 설명에 레이팅 범위와 그날 등수", () => {
+  const { otherTiersMenu } = require("../../dist/bot/commands/fortune.js");
+  const row = otherTiersMenu("2026-12-08").toJSON();
+  const menu = row.components[0];
+  assert.equal(menu.type, 3, "문자열 선택 메뉴");
+  assert.equal(menu.custom_id, "fortune:tier:20261208");
+  assert.equal(menu.placeholder, "다른 구간 운세 보기");
+  assert.deepEqual(menu.options.map((o) => o.value), f.FORTUNE_TIERS.map((t) => t.id));
+  assert.deepEqual(menu.options.map((o) => o.label), ["무지개(극)", "무지개", "백금", "금", "은", "동"]);
+  const ranking = f.fortuneRanking("2026-12-08");
+  for (const o of menu.options) assert.equal(o.description, `${f.tierRangeText(o.value)}, ${ranking.indexOf(o.value) + 1}위`);
+  // 곡 카드에서는 버튼 줄 위에 온다
+  const { songContainer } = require("../../dist/bot/utils/songCard.js");
+  const types = songContainer({ title: "곡", kind: "DX", diff: "MASTER", constant: 13.8, translate: false, menus: [otherTiersMenu("2026-12-08")] }, null)
+    .toJSON().components.map((c) => c.type === 1 ? `row:${c.components[0].type}` : c.type);
+  assert.deepEqual(types, [10, "row:3", "row:2"]);
+});

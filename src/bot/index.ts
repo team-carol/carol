@@ -429,13 +429,14 @@ client.on(Events.InteractionCreate, async (i) => {
     try { await photo.handleComponent(i); } catch (e) { console.error("[photo-select]", e); }
     return;
   }
-  // /곡추천·/랜덤 조건 메뉴, /목표 추가·삭제 메뉴, /플레이트 버전 전환(핸들러가 바로 응답한다)
+  // /곡추천·/랜덤 조건 메뉴, /목표 추가·삭제 메뉴, /플레이트 버전 전환, /운세 다른 구간(핸들러가 바로 응답한다)
   if (i.isStringSelectMenu() || i.isUserSelectMenu()) {
     try {
       if (i.customId.startsWith("rec:")) await songrec.handleComponent(i);
       else if (i.customId.startsWith("rnd:")) await random.handleComponent(i);
       else if (i.isStringSelectMenu() && i.customId.startsWith("goal:")) await goal.handleSelect(i);
       else if (i.isStringSelectMenu() && i.customId.startsWith("plate:")) await plate.handleComponent(i);
+      else if (i.isStringSelectMenu() && i.customId.startsWith("fortune:")) await fortune.handleSelect(i);
     } catch (e) {
       console.error("[select]", i.customId.split(":")[0], e);
     }

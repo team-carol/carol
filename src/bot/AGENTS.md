@@ -70,7 +70,7 @@ src/bot/
 | `search:` | search pagination + 보기 바꾸기 (`utils/embeds.ts` `searchButtonId`/`parseSearchButtonId`) | `search:{token}:{pageIdx}` (자세히, 예전 형식), `search:{token}:{pageIdx}:c` (간단히), `search:{token}:{songIdx}:o` (곡 하나). pageIdx 는 그 보기의 페이지 |
 | `goal:` | `commands/goal.ts` goal list pagination | `goal:{ownerId}:{pageIdx}` (`goal:{ownerId}:page` = inert page counter) |
 | `chartvid:` | `index.ts` 풀영상 버튼 | `chartvid:{chartId}` |
-| `fortune:` | `commands/fortune.ts` `/운세` 카드 버튼. "행운의 곡"(`luckySongButton`): 누른 사람의 기록으로 그 곡(ST/DX 까지)의 `searchResultEmbeds` 를 채널에 공개로(서클 챌린지 버튼처럼, 미연동이면 본인에게만 안내). "구간별 운세"(`SHOW_TIERS_BUTTON = false` 로 꺼 둠): 누른 사람에게만 그날 구간별 곡 목록(`tiersContainer`) | `fortune:song:{곡 고르기 해시 10자}` (`/검색` 자동완성 값 `songPickValue` 와 같다) · `fortune:tiers:{YYYYMMDD}` (그날 배정을 읽는다, 30일 지나면 안내) |
+| `fortune:` | `commands/fortune.ts` `/운세` 카드 버튼과 드롭다운. "다른 구간 운세 보기" 드롭다운(`otherTiersMenu`, 선택 메뉴라 `handleSelect`): 고른 사람에게만 그 구간 카드(공개 카드에서는 새 비공개 답장, 비공개 카드에서는 그 자리에서 바꿈), `fortune:tier:{YYYYMMDD}`. "행운의 곡"(`luckySongButton`): 누른 사람의 기록으로 그 곡(ST/DX 까지)의 `searchResultEmbeds` 를 채널에 공개로(서클 챌린지 버튼처럼, 미연동이면 본인에게만 안내). "구간별 운세"(`SHOW_TIERS_BUTTON = false` 로 꺼 둠): 누른 사람에게만 그날 구간별 곡 목록(`tiersContainer`) | `fortune:song:{곡 고르기 해시 10자}` (`/검색` 자동완성 값 `songPickValue` 와 같다) · `fortune:tiers:{YYYYMMDD}` (그날 배정을 읽는다, 30일 지나면 안내) |
 | `chartact:` | `commands/chart.ts` 디스코드에서 보기(Activity) — `guardSlowAck` 앞에서 처리(첫 응답이 LAUNCH_ACTIVITY) | `chartact:{chartId}` |
 | (Entry Point 명령) | `index.ts` — 앱 실행 메뉴·Activity 링크(/검색 "채보 보기")로 띄우면 오는 type 4 명령. `launchActivity()` 로 답한다(handler 1, `activity.ts`) | — |
 

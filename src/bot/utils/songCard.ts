@@ -10,6 +10,7 @@
  */
 import {
   AttachmentBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, SectionBuilder, SeparatorSpacingSize, ActionRowBuilder, escapeMarkdown,
+  type StringSelectMenuBuilder,
 } from "discord.js";
 import { jacketBuffer } from "./embeds";
 import { kindEmoji, diffBadgeEmoji } from "./emoji";
@@ -46,8 +47,10 @@ export interface SongCardInput {
   separator?: boolean;
   /** 외부 출력(유튜브 검색) 버튼. 기본 켬 */
   external?: boolean;
-  /** 외부 출력 버튼 옆에 붙일 버튼(예: /운세 "구간별 운세") */
+  /** 외부 출력 버튼 옆에 붙일 버튼(예: /운세 "행운의 곡") */
   buttons?: ButtonBuilder[];
+  /** 버튼 줄 위에 둘 선택 메뉴 줄(예: /운세 "다른 구간 운세 보기") */
+  menus?: ActionRowBuilder<StringSelectMenuBuilder>[];
 }
 
 export function diffColor(diff: string): number {
@@ -106,6 +109,7 @@ export function songContainer(c: SongCardInput, jacket: AttachmentBuilder | null
       : []),
     ...(c.buttons ?? []),
   ];
+  for (const row of c.menus ?? []) container.addActionRowComponents(row);
   if (buttons.length) container.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons));
   return container;
 }
