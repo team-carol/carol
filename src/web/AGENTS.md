@@ -15,6 +15,8 @@ src/web/
 ├── optionsPage.ts   # /options 게임 설정 페이지(현재 옵션 + 프리셋 편집)
 ├── patchNotesAdminPage.ts # /admin/patch-notes 패치노트 작성·게시 탭
 ├── artistAliasAdminPage.ts # /admin/artists 아티스트 별명·한국어 번역 탭(artist_aliases)
+├── fortuneAdminPage.ts # /admin/fortune /운세 보면별 해설 탭(fortune_comments)
+├── fortuneTextsAdminPage.ts # /admin/fortune-texts /운세 운세 문장 탭(등수별 한마디·버튼/색/조심할 것 문장·색 이름, fortune_texts)
 ├── chartPlayer.ts   # simai 채보 플레이어 페이지 껍데기 (HTML/CSS + 컨트롤)
 ├── chartRenderer.ts # 플레이어 그리기 코어를 담은 JS 문자열 (서버 GIF 생성과 공용)
 ├── activityPage.ts  # 디스코드 Activity 보면 플레이어(/activity + /activity/*.js·css, 인라인 스크립트 없음)
@@ -63,6 +65,8 @@ src/web/
 | `GET /privacy`, `GET /terms` | Static legal pages. |
 | `GET /admin/artists?code=ADMIN` | 아티스트 별명·번역(관리 토큰). `POST /api/admin/artists`(추가), `/delete`, `/translation`(아티스트당 번역 1개). 바꾸면 `loadArtistAliases()` 로 메모리 맵을 다시 읽는다. |
 | `POST /api/settings/translate-artists?code=TOKEN` | /설정 "아티스트 이름 번역 표시"(`sessions.translate_artists`). |
+| `GET /admin/fortune?code=ADMIN` | /운세 해설(관리 토큰). 오늘의 배정과 후보 보면(상수 11.0~15.0 — 행운의 곡 → 높은 순, 수천 개라 한 번에 200개만 그리고 검색으로 좁힌다). 기본 탭은 "오늘". `POST /api/admin/fortune` `{title, kind, diff, body}` — 500자까지, 빈 값이면 지워 특징 한 줄로. 카탈로그에 없는 보면에는 새로 쓰지 않는다. |
+| `GET /admin/fortune-texts?code=ADMIN` | /운세 운세 문장(관리 토큰). 묶음(한마디 1~6위, 버튼/색/조심할 것 문장, 색 이름)마다 문장 한 칸씩, − 로 지우고 + 로 더한다(Enter 는 아래 새 칸, 묶음의 "저장"으로 반영). `POST /api/admin/fortune-texts` `{kind, lines}` — 빈 줄은 빼고, 빈 목록이면 기본 문장으로(행 삭제). 묶음마다 100개·한 문장 200자, 버튼/색/조심할 것 문장은 `{button}`/`{color}`/`{caution}` 필수(`src/fortuneTextDefaults.ts` `validateFortuneTexts`). 저장하면 메모리(`src/fortuneTexts.ts`)도 바로 바뀐다. |
 | `GET /admin/patch-notes?code=ADMIN` | 패치노트 작성·게시(관리 토큰). 게시 시각이 기준이며 배포·버전과 연동하지 않는다. |
 | `POST /api/admin/patch-notes`, `/publish`, `/delete` | 저장(`publish:true` 면 저장과 동시에 게시)·게시/게시 취소·삭제. 응답에 갱신된 목록을 담는다. |
 | `GET /option.js?code=TOKEN` | 게임 옵션 프리셋 북마클릿 클라이언트(`optionPreset.ts`). DX NET 어느 페이지에서든 옵션 페이지를 same-origin fetch 해 읽고, 적용은 폼과 같은 POST(모든 select + CSRF `token`)를 보낸 뒤 다시 읽어 확인한다. |

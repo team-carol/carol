@@ -63,6 +63,10 @@ ol,ul{margin:0;padding:0}
 .st{font-size:12.5px;color:var(--crl-dim)}
 .status.ok,.st.ok{color:var(--crl-success)}
 .status.err,.st.err{color:var(--crl-danger)}
+.st.warn{color:var(--crl-warning)}
+.crl-card.is-dirty{border-color:var(--crl-warning-border);box-shadow:inset 3px 0 0 var(--crl-warning)}
+.crl-input.unsaved{border-color:var(--crl-warning-border);background:var(--crl-warning-bg)}
+.crl-input.unsaved:focus{border-color:var(--crl-warning)}
 .empty{color:var(--crl-faint);font-size:14px;text-align:center;padding:18px 0;line-height:1.7}
 .switch{position:relative;width:48px;height:28px;flex-shrink:0}
 .switch input{opacity:0;width:0;height:0;position:absolute}
@@ -95,8 +99,8 @@ export const ADMIN_CSS = `.page{max-width:var(--crl-container-narrow)}
 .admin-tabs{margin:0 0 28px}
 .admin-sub{font-size:var(--crl-type-body-sm-size);line-height:var(--crl-type-body-sm-line-height);color:var(--crl-muted);margin-bottom:24px}`;
 
-type AdminTab = "aliases" | "artists" | "names" | "messages" | "commands" | "import" | "patch-notes";
-const ADMIN_TABS: [AdminTab, string][] = [["aliases", "곡 별명"], ["artists", "아티스트 별명"], ["names", "이름 번역"], ["messages", "봇 문구"], ["commands", "명령어"], ["import", "채보 등록"], ["patch-notes", "패치노트"]];
+type AdminTab = "aliases" | "artists" | "names" | "fortune" | "fortune-texts" | "messages" | "commands" | "import" | "patch-notes";
+const ADMIN_TABS: [AdminTab, string][] = [["aliases", "곡 별명"], ["artists", "아티스트 별명"], ["names", "이름 번역"], ["fortune", "운세 해설"], ["fortune-texts", "운세 문장"], ["messages", "봇 문구"], ["commands", "명령어"], ["import", "채보 등록"], ["patch-notes", "패치노트"]];
 
 export function adminTabs(token: string, active: AdminTab): string {
   return `<nav class="crl-tabs crl-tabs--contained admin-tabs">${ADMIN_TABS.map(([id, label]) =>

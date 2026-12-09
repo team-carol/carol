@@ -16,6 +16,11 @@ export interface SongAliasRow { id:number; title:string; alias:string; isTransla
 export interface ArtistAliasRow { id:number; artist:string; alias:string; isTranslation:boolean; }
 export interface BotMessageRow { key:string; text:string; }
 export interface NameTranslationRow { kind:string; source:string; ko:string; imageUrl:string; }
+/** /운세 운세 문장 묶음(src/fortuneTexts.ts). lines 는 문장 목록 JSON 배열. */
+export interface FortuneTextRow { kind:string; lines:string; }
+export interface FortuneCommentRow { title:string; kind:string; diff:string; body:string; updatedAt:number; }
+/** /운세 행운의 곡 성과(사람·날마다 하나). before/after 는 달성률(%), fc 는 새로 얻은 FC/AP 마크. */
+export interface FortuneClearRow { discordUserId:string; day:string; tier:string; title:string; kind:string; diff:string; before:number; after:number; fc:string; achievedAt:number; }
 export interface AchievementPlayEventInput { profileKey:string; discordUserId?:string; playDay:string; chartKey:string; detailIdx?:string; sourceSequence:number; playedAt:number; firstCapturedAt?:number; sourceKind?:string; legacyUpdatedAt?:number; recordJson:string; achievementVal:number; isNewScore?:boolean; ratingUp?:number|null; title?:string; diff?:string; level?:string; musicKind?:string; achievementText?:string; fc?:string; sync?:string; }
 export interface AchievementPlayEventLogInput { profileKey:string; sourcePlayId?:string; playedAt:number; chartKey:string; sourceSequence:number; capturedAt?:number; recordJson:string; achievementVal:number; achievementBefore:number; fc:string; sync:string; ratingUp?:number|null; title:string; diff:string; level:string; musicKind:string; achievementText:string; levelConstant?:number|null; /** 성과를 만든 출처. maishift 기록 비교로 만든 성과는 "maishift"(연동 해제 때 지운다). 없으면 "clear_diff". */ sourceKind?:string; }
 export interface AchievementPlayEventLogRecord extends AchievementPlayEventLogInput { eventKey:string; payloadHash:string; scoreGain?:number; isMeaningful?:boolean; levelConstant?:number|null; ratingGain?:number; }

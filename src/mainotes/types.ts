@@ -28,6 +28,16 @@ export interface ManifestChart {
   notes_designer: string | null;
   has_chart_data: boolean;
   notes: number | null;
+  /** 붙은 태그 번호(Manifest.tags 의 id). 사용자들이 요청해 붙인 것이라 없는 보면이 많다. */
+  tags?: number[];
+}
+
+/** manifest.json 의 tags 배열 원소. 이름은 일본어(縦連・トリル 등), tag_group 은 묶음(おすすめ・傾向・タップ・スライド基礎…). */
+export interface ManifestTag {
+  id: number;
+  name: string;
+  tag_group: string;
+  sort_index: number;
 }
 
 export interface Manifest {
@@ -36,7 +46,14 @@ export interface Manifest {
   charts_count: number;
   songs: Record<string, ManifestSong>;
   charts: ManifestChart[];
+  tags?: ManifestTag[];
 }
+
+/**
+ * 캐롤봇이 manifest 에서 꺼내 저장하는 항목의 판. 올리면 다음 동기화 한 번은 ETag 없이 받아(304 로 끝나지 않게)
+ * 새로 꺼내는 항목을 채운다(24시간 하한은 그대로). 1 = 태그(2026-12).
+ */
+export const MANIFEST_FORMAT = 1;
 
 /** 난이도 이름 → 캐롤봇 내부 번호. src/bot/commands/chart.ts 의 DIFF_LABEL 과 같은 값. */
 export const DIFFICULTY_NUMBER: Record<string, number> = {

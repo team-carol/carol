@@ -51,11 +51,11 @@ export function repeatApEvents(profileKey: string, history: readonly PlayRecord[
 
 /**
  * 재AP 성과를 찾아 남긴다. profileKey: 성과를 남길 키(캐롤봇 친구 코드 키). logKeys: 이 사용자의 성과가 쌓이는 키들
- * (maishift 키 + 친구 코드 키). best 를 주지 않으면 비교 기준(chart_clears)을 읽는다. 남긴 개수.
+ * (maishift 키 + 친구 코드 키). best 를 주지 않으면 비교 기준(chart_clears)을 읽는다. 남긴 성과들(/운세 행운의 곡 달성에도 쓴다).
  */
-export async function saveRepeatApEvents(profileKey: string, history: readonly PlayRecord[], logKeys: readonly string[], best?: BestRecords): Promise<number> {
+export async function saveRepeatApEvents(profileKey: string, history: readonly PlayRecord[], logKeys: readonly string[], best?: BestRecords): Promise<ReturnType<typeof repeatApEvents>> {
   const candidates = history.filter((p) => apRank(p.fc) && p.detailIdx && hasValidRecordDate(p.date));
-  if (!candidates.length) return 0;
+  if (!candidates.length) return [];
   let bestRecords = best;
   if (!bestRecords) {
     // 추가 북마클릿을 처음 실행한 직후엔 비교 기준이 아직 maishift 키에 있다(sync.ts 가 다음 반영 때 옮긴다).
@@ -64,11 +64,11 @@ export async function saveRepeatApEvents(profileKey: string, history: readonly P
       if (rows.length) { bestRecords = new Map(rows.map((r) => [r.chartKey, { achievementVal: r.achievementVal, fc: r.fc }])); break; }
     }
   }
-  if (!bestRecords) return 0;
+  if (!bestRecords) return [];
   const from = Math.min(...candidates.map((p) => recordPlayedAt(p.date))) - 2 * DAY_MS;
   const to = Date.now() + DAY_MS;
   const logged = (await Promise.all([...new Set([profileKey, ...logKeys])].map((k) => getAchievementPlayEventLog(k, from, to)))).flat() as LoggedEvent[];
   const events = repeatApEvents(profileKey, history, bestRecords, logged, Date.now());
   if (events.length) await saveAchievementPlayEventLogBatch(events);
-  return events.length;
+  return events;
 }
