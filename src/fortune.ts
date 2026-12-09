@@ -403,19 +403,8 @@ export interface FortuneTag {
 }
 
 /**
- * 주격 조사: 받침이 있으면 "이", 없으면 "가". 끝 글자가 한글이 아니면 "이(가)".
- * 끝의 괄호 덧말은 건너뛴다("같은 시작점 연속(8분 미만)" → "연속" 기준 "이").
- */
-export function subjectParticle(word: string): string {
-  const base = word.trim().replace(/\s*[(（][^()（）]*[)）]$/, "");
-  const code = base.slice(-1).charCodeAt(0);
-  if (!(code >= 0xac00 && code <= 0xd7a3)) return "이(가)";
-  return (code - 0xac00) % 28 ? "이" : "가";
-}
-
-/**
  * 행운의 곡 특징(짧은 말들, 숫자 줄 앞에 " / " 로 잇는다). 권하는 말은 넣지 않는다(과제곡처럼 보이지 않게, 2026-12-08).
- * - mai-notes 태그가 있으면: 추천 태그 하나("위험한 보면") + 특징 태그 셋까지("연타, 트릴이 특징인 보면").
+ * - mai-notes 태그가 있으면: 추천 태그 하나("위험한 보면") + 특징 태그 셋까지("연타, 트릴").
  * - 태그가 없으면 노트 수로 본 특징 하나(문턱을 가장 많이 넘은 것, 13~15 보면 기준 — 보통 초당 6~9개, 슬라이드 5~15%, BREAK 1~5%).
  * - 채보도 태그도 없거나 두드러진 특징이 없으면 빈 배열.
  */
@@ -426,7 +415,7 @@ export function chartTrait(facts: FortuneChartFacts | null, tags: readonly Fortu
   if (recommend) out.push(recommend.name);
   if (traits.length) {
     const names = traits.map((t) => t.name);
-    out.push(msg("fortune.trait.tags", { tags: names.join(", "), ga: subjectParticle(names[names.length - 1]) }));
+    out.push(msg("fortune.trait.tags", { tags: names.join(", ") }));
   }
   if (!out.length && facts) {
     const top = numericFeatures(facts)[0];

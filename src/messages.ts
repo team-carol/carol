@@ -31,11 +31,11 @@ export const MESSAGES = {
 
   // ── /레이팅표 ───────────────────────────────────────────────────────────
   "ratingImage.noRecords": "maishift에 레이팅 기록이 없습니다.",
-  "ratingImage.snapshotNotice": "- {date} 기준 레이팅표 ({uploaded} 갱신)",
-  "ratingImage.snapshotMissing": "{date} 이전에 maishift에 저장한 기록이 없습니다. 조회 가능한 범위는 다음과 같습니다.\n```{first} ~ {last}```",
-  "ratingImage.snapshotNone": "maishift에 저장된 이전 기록이 없습니다.",
+  "ratingImage.snapshotNotice": "- {date} 기준 레이팅표",
+  "ratingImage.snapshotMissing": "{date} 이전의 레이팅표 기록이 없습니다. 조회 가능한 범위는 다음과 같습니다.\n```{first} ~ {last}```",
+  "ratingImage.snapshotNone": "아직 저장된 레이팅표 기록이 없습니다.",
   "ratingImage.snapshotBadDate": "날짜는 YYYY-MM-DD 형식으로 입력해주세요. (예: 2026-09-03)",
-  "ratingImage.snapshotGameUnsupported": "이전 기록 조회는 현재 maimai DX와 S-레이팅만 지원합니다.",
+  "ratingImage.snapshotGameUnsupported": "과거 날짜 조회는 maimai DX만 지원합니다.",
   "ratingImage.snapshotFailed": "maishift에서 이전 기록을 불러오는데 실패했습니다. 잠시 뒤에 다시 시도해 주세요.",
   "ratingImage.pastPrivateSelf": "maishift에서 이전 기록 공개 설정이 꺼져 있어 과거 레이팅표를 볼 수 없습니다.",
   "ratingImage.pastPrivate": "{user} 님은 maishift에서 이전 기록을 공개하지 않았습니다.",
@@ -96,14 +96,14 @@ export const MESSAGES = {
   "chart.bpmGuess": "{bpm} (추정)",
   "chart.notes": "**{total}** 노트 / DX 스코어 {dxScore}",
   "chart.notesBreakdown": "-# TAP {tap} / HOLD {hold} / SLIDE {slide} / TOUCH {touch} / BREAK {break}",
-  "chart.lossTap": "-# TAP GREAT 1개 -{loss}%",
-  "chart.lossBreak": "-# BREAK 75% PERFECT 1개 -{p75}% / 50% PERFECT -{p50}%",
+  "chart.lossTap": "-# TAP GREAT -{loss}%",
+  "chart.lossBreak": "-# BREAK 75% -{p75}% \n-# BREAK 50% -{p50}%",
   "chart.myRecord": "{user} 기록 **{achievement}** {marks}",
   "chart.myRecordNone": "{user} 기록 —",
   "chart.previewRange": "미리보기 {from}부터 {sec}초",
   "chart.diffUnknown": "난이도 미상",
-  "chart.bpmAssumedNote": "파일에 BPM 표기가 없어 실제 BPM과 다를 수 있습니다.",
-  "chart.footer": "{user} 님이 업로드 한 채보 (30일 보관)",
+  "chart.bpmAssumedNote": "파일에 BPM 표기가 없어 실제 속도와 다를 수 있습니다.",
+  "chart.footer": "{user} 님이 올린 채보 (30일 보관)",
   "chart.videoButton": "영상 만들기",
   "chart.videoRendering": "영상을 렌더하고 있습니다. 곡 길이에 따라 1~3분 이상 소요될 수 있습니다.\n완료되면 이 메시지에 링크가 올라옵니다.",
   "chart.videoQueued": "영상 렌더를 대기하고 있습니다.({n}개 남음).\n완료되면 이 메시지에 링크가 올라옵니다.",
@@ -111,7 +111,7 @@ export const MESSAGES = {
   "chart.videoTooBig": "파일이 커서 링크로 대체되었습니다.\n[영상 보기]({url}) / 400px 60fps / 가이드음 포함",
   "chart.videoFailed": "영상 생성에 실패했습니다. 잠시 후 다시 시도해주세요.",
   "chart.footerRegistry": "등록된 채보",
-  "chart.footerSource": "채보 출처: [{source}]({url})",
+  "chart.footerSource": "채보 출처: {source}",
   "chart.sourceCredit": "채보: [{designer}]({url})",
   "chart.needInput": "재생할 채보를 골라주세요. `곡명` 에 곡 이름을 입력하거나, `파일` 로 maidata.txt 를 올리면 됩니다.",
   "chart.bothInput": "`곡명` 과 `파일` 중 하나만 지정해주세요.",
@@ -156,11 +156,11 @@ export const MESSAGES = {
 
   // ── /게임설정 ────────────────────────────────────────────────────────────
   "circle.private": "{user} 님은 서클 정보를 비공개로 설정했습니다.",
-  "circle.notCollected": "서클 정보는 캐롤봇 추가 북마클릿 실행이 필요합니다. `/북마클릿`으로 설치한 뒤 maimai DX NET에서 실행해 주세요.",
+  "circle.notCollected": "아직 서클 정보가 없습니다.",
   "circle.otherNotCollected": "{user} 님은 아직 서클 정보가 없습니다.",
   "circle.none": "가입한 서클이 없습니다.",
   "circle.otherNone": "{user} 님은 가입한 서클이 없습니다.",
-  "circle.privateSelfNote": "서클 공개가 꺼져 있습니다.",
+  "circle.privateSelfNote": "서클 공개가 꺼져 있습니다. `/설정`에서 바꿀 수 있습니다.",
   "circle.codeField": "서클 코드",
   "circle.colorField": "서클 색상",
   "circle.progressField": "이번 달 진행도",
@@ -191,7 +191,7 @@ export const MESSAGES = {
   "circle.membersButton": "멤버 포인트",
   "circle.challengeButton": "서클 챌린지",
   "circle.membersTitle": "{name} 멤버 포인트",
-  "circle.memberLine": "{rank}. **{name}** ✦ __**{points} PT**__ ✦ {rating} {leader}",
+  "circle.memberLine": "{rank}. **{name}** · __**{points} PT**__ · {rating} {leader}",
   "circle.leaderMark": "👑 ",
   "circle.membersMissing": "멤버 목록을 가져오지 못했습니다.",
   "maishift.linked": "maishift **{handle}** 계정을 연동했습니다. ({name} ✦ {rating})\n이제 캐롤봇에서 해당 계정의 maishift 기록을 사용합니다. maishift에 새 기록을 올리면 몇 분 안에 반영됩니다.",
@@ -243,9 +243,9 @@ export const MESSAGES = {
   "fortune.rank": "**{rank}위**",
   // 럭키 아이템과 조심할 것 문장 앞에 붙는 모양. {text} 는 관리 페이지 "운세 문장" 탭의 문장(src/fortuneTexts.ts) — 한마디와 문장 자체는
   // 거기서 고치고 개수도 바꾼다(2026-12-08 사용자 요청). 행운의 곡에 알 수 있는 특징이 없으면 조심할 것 줄은 빠진다
-  "fortune.luckLine.button": "> 🍀 {text}",
-  "fortune.luckLine.color": "> 🎨 {text}",
-  "fortune.luckLine.caution": "> ⚠️ {text}",
+  "fortune.luckLine.button": "🍀\n> {text}",
+  "fortune.luckLine.color": "🎨\n> {text}",
+  "fortune.luckLine.caution": "⚠️\n> {text}",
   // 조심할 것: 행운의 곡에 mai-notes 태그가 없을 때 노트 수로 본 특징(src/fortune.ts chartCaution)
   "fortune.caution.dense": "몰아치는 물량",
   "fortune.caution.long": "길게 이어지는 후반",
@@ -256,16 +256,16 @@ export const MESSAGES = {
   "fortune.caution.bpmChange": "BPM 변화",
   "fortune.caution.fast": "빠른 BPM",
   // 행운의 곡(그 구간 레벨대 보면 하나). 곡 제목 위 한 줄
-  "fortune.luckySong": "-# 🎵 오늘의 행운의 곡",
+  "fortune.luckySong": "🎵  오늘의 행운의 곡",
   // 행운의 곡 작은 글씨 줄: 곡 옆에는 BPM / 노트 수 / 길이, 미리보기 아래에는 특징(태그면 끝에 출처)
   "fortune.facts": "-# {facts}",
-  "fortune.traitCredit": "{trait} (태그 출처 mai-notes)",
+  "fortune.traitCredit": "{trait}",
   // 조심할 것에만 태그를 썼을 때(운영자 한마디가 있어 특징 줄이 없을 때) 맨 아래에 붙는 출처
   "fortune.tagCredit": "태그 출처 mai-notes",
   // 행운의 곡에서 성과를 냈을 때(fortune_clears). {fc} 는 새로 얻은 FC/AP 마크(없으면 빈칸)
-  "fortune.cleared": "🎉 **행운을 잡았어요!** {before}% → {after}% {fc}",
-  "fortune.clearedSame": "🎉 **행운을 잡았어요!** {after}% {fc}",
-  "fortune.clearStats": "-# 행운의 곡 누적 {total}회, {streak}일 연속",
+  "fortune.cleared": "🎉 **행운의 성과!** {before}% → {after}% {fc}",
+  "fortune.clearedSame": "🎉 **행운의 성과** {after}% {fc}",
+  "fortune.clearStats": "-# 행운의 곡 누적 {total}회, {streak}일 연속 달성",
   // "구간별 운세" 버튼 → 누른 사람에게만 6구간 목록, 한 구간 한 줄. 이모지 없이 글자만(모바일 줄바꿈 때문에, 사용자 요청).
   // /검색 처럼 열을 맞춘다: {rating} 은 그 구간의 시작 레이팅(오른쪽 정렬), {constant} 는 상수(뒤를 채움), 곡명은 맨 끝(길면 줄임).
   // {kind} 는 ST 또는 DX
@@ -283,14 +283,14 @@ export const MESSAGES = {
   "fortune.auto.lengthMinSec": "{min}분 {sec}초",
   "fortune.auto.lengthSec": "{sec}초",
   // {tags} 는 "연타, 트릴" 처럼 한국어 이름(/관리 → 이름 번역 "보면 태그"), {ga} 는 이/가
-  "fortune.trait.tags": "{tags}{ga} 특징인 보면",
+  "fortune.trait.tags": "{tags}",
   "fortune.trait.dense": "초당 노트 {nps}개의 물량 보면",
-  "fortune.trait.long": "{length} 이어지는 긴 곡",
+  "fortune.trait.long": "{length}동안 이어지는 긴 곡",
   "fortune.trait.slide": "슬라이드가 {pct}%인 보면",
   "fortune.trait.touch": "터치 노트가 {count}개인 보면",
-  "fortune.trait.break": "BREAK 가 {count}개인 보면",
+  "fortune.trait.break": "BREAK가 {count}개인 보면",
   "fortune.trait.hold": "홀드가 많은 보면",
-  "fortune.trait.bpmChange": "BPM 이 바뀌는 보면",
+  "fortune.trait.bpmChange": "BPM이 바뀌는 보면",
   "fortune.trait.fast": "빠른 곡",
 
   // ── /레이팅계산기 ─────────────────────────────────────────────────────────
@@ -364,11 +364,11 @@ export const MESSAGES = {
   "searchResult.regionExclusive": "{version} 전용",
   // 검색 결과 점수표 한 줄. {diff} 난이도 이모지, {constant} 상수, {achievement} 달성률, {marks} 랭크·FC/AP·FS/FDX·DX ✦ 이모지,
   // {link} 그 난이도의 "채보 보기" 링크(searchResult.chartLink, 채보가 없으면 빈 값)
-  "searchResult.row": "{diff} {constant} ✦ **{achievement}** {marks}{link}",
+  "searchResult.row": "{diff} {constant} | **{achievement}**  {marks}{link}",
   // 플레이하지 않은 난이도
   "searchResult.rowNotPlayed": "{diff} {constant} ✦ —{link}",
-  "searchResult.badgeRow": "{diff} {constant}{link}\n{achievement} {marks}",
-  "searchResult.badgeRowNotPlayed": "{diff} {constant}{link}\n—",
+  "searchResult.badgeRow": "{diff}  {constant}{link}\n{achievement} {marks}",
+  "searchResult.badgeRowNotPlayed": "{diff}  {constant}{link}\n—",
   // 점수표 난이도 줄 끝의 보면 플레이어(디스코드 Activity) 링크. 주소를 <> 로 감싸 링크 미리보기 카드를 끈다.
   "searchResult.chartLink": "[채보 보기](<{url}>)",
   "searchResult.externalButton": "▶ 외부출력",
@@ -495,12 +495,12 @@ export const MESSAGES = {
   "songrec.notPlayed": "미플레이",
   "songrec.newSong": "신곡",
   "songrec.oldSong": "구곡",
-  "songrec.header": "## 곡 추천\n-# 레이팅 대상곡 기준으로 레이팅이 오르는 보면",
-  "songrec.headerPeer": "## 곡 추천\n-# 레이팅 대상곡 기준, 같은 레이팅대({band})가 흔히 달성한 보면 위주",
+  "songrec.header": "## 곡 추천\n-# 레이팅 대상곡 기준으로 레이팅이 오르는 보면입니다.",
+  "songrec.headerPeer": "## 곡 추천\n-# 같은 레이팅대({band})에서 자주 플레이하는 보면입니다.",
   "songrec.cardTarget": "목표 {rank} **{ach}%**",
   "songrec.cardRating": "레이팅 **+{delta}** ({from} → {to})",
   "songrec.cardSongRating": "{pool} ✦ 곡 점수 {from} → {to}",
-  "songrec.cardPeer": "비슷한 실력의 플레이어 {share}%가 {rank}",
+  "songrec.cardPeer": "비슷한 실력의 플레이어 {share}%가 {rank}를 달성했습니다.",
   "songrec.footer": "-# {text}",
   "songrec.menuTitle": "## 곡 추천 조건\n-# 대상 {user} ✦ 고른 뒤 아래 버튼을 누르면 채널에 추천이 올라갑니다.",
   "songrec.menuOption": "{field}: {value}",
@@ -521,17 +521,17 @@ export const MESSAGES = {
   "reroll.loading": "뽑는 중…",
   "reroll.ownerOnly": "다시 뽑기는 결과를 받은 사람만 할 수 있습니다. 조건 바꾸기로 직접 뽑아 보세요.",
   "reroll.expired": "이 버튼은 더 쓸 수 없습니다. 명령어로 다시 실행해 주세요.",
-  "songrec.nextHeader": "## {level} {criterion} 다음 곡\n-# 현재 {cleared}/{total}보면 달성 ✦ 비슷한 사람들이 많이 깬, 아직 못 깬 보면",
+  "songrec.nextHeader": "## 다음 {level} {criterion} 추천\n-# 현재 {total}개 중 {cleared}개 달성했습니다.",
   "songrec.cardNow": "현재 {current}",
   // 레벨 다음 곡 기준 PLAYED(maishift: 60% 이상 기록). 머리글·카드·기준 줄에는 앞의 것, 조건 창에는 뒤의 것.
   "songrec.criterionPlayed": "플레이",
   "songrec.criterionPlayedMenu": "플레이 (60% 이상)",
-  "songrec.cardNextPeer": "비슷한 실력의 플레이어 {share}%가 {criterion}",
+  "songrec.cardNextPeer": "비슷한 실력의 플레이어 {share}%가 {criterion}를 달성했습니다.",
   // {criterion} 은 S~SSS+·FC·AP 라 모두 받침 없이 읽혀 "를".
-  "songrec.nextFooter": "{level} {criterion}를 {from}~{to}% 달성한 {players}명 기준",
+  "songrec.nextFooter": "{level} {criterion}를 {from}~{to}% 달성한 {players}명 기준입니다.",
   "songrec.nextAllCleared": "{level} 레벨은 모두 {criterion} 이상입니다.",
   "songrec.nextNoStats": "지금은 maishift 통계를 받을 수 없습니다. 잠시 뒤에 다시 시도해 주세요.",
-  "songrec.nextSuppressed": "비슷한 단계의 플레이어가 적어 통계가 없습니다.",
+  "songrec.nextSuppressed": "비슷한 실력의 플레이어가 적어 통계가 없습니다.",
   "songrec.nextNoCandidates": "조건에 맞는, 아직 달성하지 못한 보면이 없습니다.",
 
   // ── /플레이트 ───────────────────────────────────────────────────────────
@@ -787,7 +787,7 @@ export const MESSAGES = {
   "circleCard.nextPoints": "{stage}까지 {points} PT",
   "circleCard.nextProgress": "{current} / {target} PT",
   "circleCard.nextRank": "{stage}: {rule}",
-  "circleCard.nextRankNow": "현재 {rank}위 ✦ {points} PT",
+  "circleCard.nextRankNow": "현재 {rank}위 · {points} PT",
   "circleCard.topStage": "최고 단계",
   "circleCard.membersTitle": "멤버 포인트",
   "circleCard.membersMeta": "{month}월 | 포인트 순",

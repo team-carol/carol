@@ -145,10 +145,10 @@ test("행운의 곡 특징: 태그가 있으면 추천 태그 하나 + 특징 �
   const renda = tag("연타", "縦連", "タップ"), trill = tag("트릴", "トリル", "タップ"), mass = tag("물량", "物量", "傾向");
   const practice = tag("연습 추천", "練習におすすめ", "おすすめ"), yabai = tag("위험한 보면", "やべー譜面", "おすすめ");
   const slides = facts({ tap: 500, slide: 250, total: 750 });
-  assert.deepEqual(f.chartTrait(slides, [mass, renda, trill]), ["물량, 연타, 트릴이 특징인 보면"], "태그가 있으면 노트 수 특징은 붙이지 않는다");
-  assert.deepEqual(f.chartTrait(null, [yabai, practice, trill]), ["위험한 보면", "트릴이 특징인 보면"], "추천 태그는 첫 하나만");
+  assert.deepEqual(f.chartTrait(slides, [mass, renda, trill]), ["물량, 연타, 트릴"], "태그가 있으면 노트 수 특징은 붙이지 않는다");
+  assert.deepEqual(f.chartTrait(null, [yabai, practice, trill]), ["위험한 보면", "트릴"], "추천 태그는 첫 하나만");
   assert.deepEqual(f.chartTrait(null, [yabai]), ["위험한 보면"]);
-  assert.deepEqual(f.chartTrait(null, [mass, renda, trill, tag("난타", "乱打", "タップ")]), ["물량, 연타, 트릴이 특징인 보면"], "셋까지");
+  assert.deepEqual(f.chartTrait(null, [mass, renda, trill, tag("난타", "乱打", "タップ")]), ["물량, 연타, 트릴"], "셋까지");
   for (const s of [...f.chartTrait(slides, [mass, renda, trill, yabai]), ...f.chartTrait(slides)]) assert.ok(!/어때요|해 보/.test(s), s);
 });
 
@@ -159,7 +159,7 @@ test("행운의 곡 특징: 태그가 없으면 노트 수로 본 특징 하나(
   assert.deepEqual(f.chartTrait(facts({ tap: 500, slide: 250, total: 750 })), ["슬라이드가 33%인 보면"]);
   // BREAK 10.5%(÷5% = 2.1) > 터치 8.5%(1.7) > BPM 변화 2배(÷1.2 = 1.67) > 길이 257초(÷180 = 1.43)
   const many = facts({ tap: 1485, hold: 127, slide: 103, touch: 134, touchHold: 46, break: 222, total: 2117 }, { bpmMin: 120, bpmMax: 240, sec: 257 });
-  assert.deepEqual(f.chartTrait(many), ["BREAK 가 222개인 보면"]);
+  assert.deepEqual(f.chartTrait(many), ["BREAK가 222개인 보면"]);
   // BPM / 노트 수 / 길이 줄은 카드에서 뺐다(2026-12-08 사용자 요청)
   assert.equal(f.factsLine, undefined);
 });
@@ -200,13 +200,13 @@ test("운세: 날마다 구간 등수(1~6위, 모두에게 같다), 등수에 �
   assert.equal(f.fillText("**{button}번 버튼** {x}", { button: 3 }), "**3번 버튼** {x}", "모르는 자리 표시는 그대로");
 });
 
-test("운세 문장: 기본 문장은 한마디 등수마다 10개, 버튼/색/조심할 것 6개, 색 이름 12개, 자리 표시가 있고 가운뎃점이 없다", () => {
+test("운세 문장: 기본 문장은 한마디 등수마다 10개, 버튼/색/조심할 것 6개, 색 이름 13개, 자리 표시가 있고 가운뎃점이 없다", () => {
   const d = require("../../dist/fortuneTextDefaults.js");
   const D = d.DEFAULT_FORTUNE_TEXTS;
   for (const k of ["rank1", "rank2", "rank3", "rank4", "rank5", "rank6"]) assert.equal(D[k].length, 10, k);
   assert.equal(f.FORTUNE_TIERS.length, 6, "한마디 묶음 수 = 구간 수");
   for (const k of ["button", "color", "caution"]) assert.equal(D[k].length, 6, k);
-  assert.equal(D.colorName.length, 12);
+  assert.equal(D.colorName.length, 13);
   for (const k of d.FORTUNE_TEXT_KINDS) {
     assert.equal(new Set(D[k]).size, D[k].length, `${k} 겹치는 문장 없음`);
     assert.equal(d.validateFortuneTexts(k, D[k]), null, k);
@@ -279,28 +279,21 @@ test("카드 위 운세 글: 덩어리마다 빈 줄, 날짜·레이팅 범위 �
     "### 오늘의 레이팅 구간별 운세\n> **무지개(극)**",
     `**${luck.rank}위**\n${luck.line}`,
     [
-      `> 🍀 ${f.fillText(luck.buttonLine, { button: luck.button })}`,
-      `> 🎨 ${f.fillText(luck.colorLine, { color: luck.color })}`,
-      `> ⚠️ ${f.fillText(luck.cautionLine, { caution: "동시치기난" })}`,
+      `🍀\n> ${f.fillText(luck.buttonLine, { button: luck.button })}`,
+      `🎨\n> ${f.fillText(luck.colorLine, { color: luck.color })}`,
+      `⚠️\n> ${f.fillText(luck.cautionLine, { caution: "동시치기난" })}`,
     ].join("\n"),
   ]);
-  const items = blocks[2].split("\n");
+  // 아이콘 한 줄 + 인용 문장 한 줄씩
+  const items = blocks[2].split("\n").filter((s) => s.startsWith("> "));
+  assert.equal(items.length, 3);
   assert.ok(items[0].includes(`**${luck.button}번 버튼**`), items[0]);
   assert.ok(items[1].includes(`**${luck.color}**`), items[1]);
-  assert.ok(items[2].startsWith("> ⚠️ 행운의 곡") && items[2].includes("**동시치기난**"), items[2]);
-  for (const s of items) assert.ok(/[.요]$/.test(s), `문장: ${s}`);
+  assert.ok(items[2].startsWith("> 행운의 곡") && items[2].includes("**동시치기난**"), items[2]);
+  for (const s of items) assert.ok(/[.요?!]$/.test(s), `문장: ${s}`);
   assert.ok(!blocks.join("").includes("·") && !/레이팅 \d|2026년/.test(blocks.join("")));
   // 행운의 곡 특징을 모르면 조심할 것 줄을 뺀다
-  assert.equal(fortuneIntro("2026-12-08", "hyper", null).split("\n\n")[2].split("\n").length, 2);
-});
-
-test("주격 조사: 받침이면 이, 아니면 가, 한글이 아니면 이(가)", () => {
-  assert.equal(f.subjectParticle("트릴"), "이");
-  assert.equal(f.subjectParticle("연타"), "가");
-  assert.equal(f.subjectParticle("간접 주의"), "가");
-  assert.equal(f.subjectParticle("Future"), "이(가)");
-  assert.equal(f.subjectParticle("같은 시작점 연속(8분 미만)"), "이", "끝 괄호는 건너뛴다");
-  assert.equal(f.subjectParticle("연속(교대)"), "이");
+  assert.equal(fortuneIntro("2026-12-08", "hyper", null).split("\n\n")[2].split("\n").length, 4);
 });
 
 test("태그 기본 번역: 지금 mai-notes 태그 57개 모두 한국어 이름이 있다", () => {
