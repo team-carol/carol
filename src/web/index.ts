@@ -4,10 +4,11 @@ import { createHash, timingSafeEqual } from "crypto";
 import { gunzip } from "zlib";
 import { promisify } from "util";
 import { parseFriendCode as parseFC, parseRecentRecords, parsePlaylogHistory, getMaimaiBaseUrl, parseMapAreas, parsePlaylogDetail, parseUserOptions, parseCircle } from "../scraper";
-import { saveSyncExtras, getMaishiftLink, achievementProfileKeys, saveUserSession, findUserBySyncToken, getAvatarBlob, getSongJacket, saveSongJacket, getUserDefaultServer, setUserDefaultServer, isMaimaiServer, getMapImage, saveMapImage, backfillEventRatingUp, getAllAliases, listNameTranslations, setNameTranslation, addAlias, deleteAlias, setAliasTranslation, getAllArtistAliases, addArtistAlias, deleteArtistAlias, setArtistAliasTranslation, setMessageOverride, deleteMessageOverride, getTranslateTitles, setTranslateTitles, getTranslateArtists, setTranslateArtists, getDxRankDecimal, setDxRankDecimal, saveProfileCircle, saveSharedCircle, getCirclePublic, setCirclePublic, getRegisteredUserCount, getAchievementMinimum, setAchievementMinimum, getPolicyAck, setPolicyAck, getSimaiChart, saveSimaiChart, listRegistryCharts, auditRegistryCharts, listOptionPresets, saveOptionPreset, deleteOptionPreset, saveOptionSnapshot, getOptionSnapshots, listPatchNotes, savePatchNote, setPatchNotePublished, deletePatchNote } from "../storage";
+import { saveSyncExtras, getMaishiftLink, achievementProfileKeys, saveUserSession, findUserBySyncToken, getAvatarBlob, getSongJacket, saveSongJacket, getUserDefaultServer, setUserDefaultServer, isMaimaiServer, getMapImage, saveMapImage, backfillEventRatingUp, getAllAliases, listNameTranslations, setNameTranslation, addAlias, deleteAlias, setAliasTranslation, getAllArtistAliases, addArtistAlias, deleteArtistAlias, setArtistAliasTranslation, setMessageOverride, deleteMessageOverride, getTranslateTitles, setTranslateTitles, getTranslateArtists, setTranslateArtists, getDxRankDecimal, setDxRankDecimal, saveProfileCircle, saveSharedCircle, getCirclePublic, setCirclePublic, getRegisteredUserCount, getAchievementMinimum, setAchievementMinimum, getPolicyAck, setPolicyAck, getSimaiChart, saveSimaiChart, listRegistryCharts, auditRegistryCharts, listOptionPresets, saveOptionPreset, deleteOptionPreset, saveOptionSnapshot, getOptionSnapshots, listPatchNotes, savePatchNote, setPatchNotePublished, deletePatchNote, listFortuneComments, setFortuneComment } from "../storage";
 import { POLICY_VERSION } from "../policy";
 import type { SongAliasRow } from "../storage/types";
-import { scheduleMaishiftCheck } from "../maishift";
+import { scheduleMaishiftCheck, peekMaishiftRating } from "../maishift";
+import { noteFortuneClears, clearEventsOf } from "../fortuneClears";
 import { saveRepeatApEvents } from "../apRepeat";
 import { saveRankImages, knownRankImageFiles } from "../rankImages";
 import { buildBookmarkletJs, setBaseUrl, getBaseUrl, buildBookmarklet, MAISHIFT_BOOKMARKLET } from "./bookmarklet";
@@ -16,7 +17,7 @@ import { optionsPage } from "./optionsPage";
 import { patchNotesAdminPage } from "./patchNotesAdminPage";
 import { sanitizePatchNote } from "../patchNotes";
 import { appVersion } from "../version";
-import { getAllSongTitles, getAllArtists } from "../constants";
+import { getAllSongTitles, getAllArtists, getFortunePool, getConstant } from "../constants";
 import { settingsPage } from "./settingsPage";
 import { aliasAdminPage } from "./aliasAdminPage";
 import { artistAliasAdminPage } from "./artistAliasAdminPage";
@@ -51,6 +52,14 @@ import { isValidAdminToken, issueAdminToken } from "./adminAuth";
 import { loadAliases, loadArtistAliases } from "../aliases";
 import { noteAreaNames, setNameTranslationCache, NAME_KINDS, type NameKind } from "../nameTranslations";
 import { namesAdminPage } from "./namesAdminPage";
+import { fortuneAdminPage, FORTUNE_COMMENT_MAX, type FortuneAdminRow, type FortuneAdminToday } from "./fortuneAdminPage";
+import { fortuneTextsAdminPage } from "./fortuneTextsAdminPage";
+import {
+  FORTUNE_TEXT_KINDS, DEFAULT_FORTUNE_TEXTS, fortuneTexts, isCustomFortuneText, isFortuneTextKind, cleanFortuneTexts, validateFortuneTexts,
+  saveFortuneTexts,
+} from "../fortuneTexts";
+import { fortuneOfDay } from "../fortuneDaily";
+import { fortuneChartKey, tierName, fortuneDay, fortuneDateText, type FortuneChart } from "../fortune";
 import { CONFIG, PORT } from "../config";
 
 const isDev = !CONFIG.baseUrl;
@@ -904,6 +913,72 @@ export function startWebServer(port: number): void {
       return;
     }
 
+    // ─── /운세 해설 (fortuneAdminPage.ts) ─────────────────────────────────
+    if (req.method === "GET" && url.pathname === "/admin/fortune") {
+      const token = url.searchParams.get("code") || "";
+      if (!isValidAdminToken(token)) { res.writeHead(403); res.end("expired"); return; }
+      const { rows, today } = await fortuneAdminData();
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" });
+      res.end(fortuneAdminPage(token, rows, today));
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/api/admin/fortune") {
+      const json = (status: number, data: unknown) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(data)); };
+      if (!isValidAdminToken(url.searchParams.get("code") || "")) { json(403, { ok: false, error: "expired" }); return; }
+      try {
+        const b = JSON.parse(await readBody(req));
+        const title = typeof b.title === "string" ? b.title : "";
+        const kind = b.kind === "ST" || b.kind === "DX" ? b.kind : null;
+        const diff = typeof b.diff === "string" ? b.diff : "";
+        const body = (typeof b.body === "string" ? b.body : "").replace(/\r\n/g, "\n").trim();
+        if (!title || !kind || !diff) { json(400, { ok: false, error: "invalid_body" }); return; }
+        if (body.length > FORTUNE_COMMENT_MAX) { json(400, { ok: false, error: `${FORTUNE_COMMENT_MAX}자 이하로 입력하세요` }); return; }
+        // 카탈로그에 없는 보면에는 새로 쓰지 않는다(후보에서 빠진 보면의 해설을 지우는 것은 된다).
+        if (body && getConstant(title, kind, diff, "intl", true) === null) { json(404, { ok: false, error: "카탈로그에 없는 보면입니다" }); return; }
+        await setFortuneComment(title, kind, diff, body);
+        json(200, { ok: true, body });
+      } catch (e) {
+        console.error("[admin] 운세 해설 저장 실패:", e);
+        const badBody = e instanceof SyntaxError;
+        json(badBody ? 400 : 500, { ok: false, error: badBody ? "invalid_body" : "서버 오류가 발생했습니다" });
+      }
+      return;
+    }
+
+    // ─── /운세 운세 문장 (fortuneTextsAdminPage.ts, src/fortuneTexts.ts) ──────
+    if (req.method === "GET" && url.pathname === "/admin/fortune-texts") {
+      const token = url.searchParams.get("code") || "";
+      if (!isValidAdminToken(token)) { res.writeHead(403); res.end("expired"); return; }
+      const sections = FORTUNE_TEXT_KINDS.map((kind) => ({
+        kind, lines: fortuneTexts(kind), custom: isCustomFortuneText(kind), defaultCount: DEFAULT_FORTUNE_TEXTS[kind].length,
+      }));
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" });
+      res.end(fortuneTextsAdminPage(token, sections));
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/api/admin/fortune-texts") {
+      const json = (status: number, data: unknown) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(data)); };
+      if (!isValidAdminToken(url.searchParams.get("code") || "")) { json(403, { ok: false, error: "expired" }); return; }
+      try {
+        const b = JSON.parse(await readBody(req));
+        if (!isFortuneTextKind(b.kind) || !Array.isArray(b.lines) || !b.lines.every((l: unknown) => typeof l === "string")) {
+          json(400, { ok: false, error: "invalid_body" });
+          return;
+        }
+        // 빈 목록은 기본 문장으로 되돌린다는 뜻이다.
+        const lines = cleanFortuneTexts(b.lines as string[]);
+        const problem = validateFortuneTexts(b.kind, lines);
+        if (problem) { json(400, { ok: false, error: problem }); return; }
+        const saved = await saveFortuneTexts(b.kind, lines);
+        json(200, { ok: true, lines: saved, custom: isCustomFortuneText(b.kind) });
+      } catch (e) {
+        console.error("[admin] 운세 문장 저장 실패:", e);
+        const badBody = e instanceof SyntaxError;
+        json(badBody ? 400 : 500, { ok: false, error: badBody ? "invalid_body" : "서버 오류가 발생했습니다" });
+      }
+      return;
+    }
+
     // ─── 지방·스탬프 카드 이름 번역 (namesAdminPage.ts) ────────────────────
     if (req.method === "GET" && url.pathname === "/admin/names") {
       const token = url.searchParams.get("code") || "";
@@ -1247,7 +1322,12 @@ export function startWebServer(port: number): void {
             // 다시 한 AP: 기록을 갱신하지 않아 maishift 기록이 그대로라 위 경로로는 성과가 생기지 않는다(src/apRepeat.ts).
             try {
               const added = await saveRepeatApEvents(savedProfileKey, enrichedHistoryRecords, await achievementProfileKeys(userId));
-              if (added) console.log(`[web] 재AP 성과 ${added}건`);
+              if (added.length) {
+                console.log(`[web] 재AP 성과 ${added.length}건`);
+                // /운세 행운의 곡이면 남긴다. 레이팅은 받아 둔 maishift 값(없으면 구간을 몰라 건너뛴다 — 묻지 않는다).
+                const rating = peekMaishiftRating(link);
+                if (rating !== null) await noteFortuneClears(userId, clearEventsOf(added), rating, rating);
+              }
             } catch (apError) {
               console.error("[web] 재AP 성과 실패 (동기화는 계속 진행):", apError);
             }
@@ -1334,4 +1414,32 @@ function readBodyBuffer(req: http.IncomingMessage, maxBytes: number): Promise<Bu
     req.on("end", () => resolve(Buffer.concat(chunks)));
     req.on("error", reject);
   });
+}
+
+/** /admin/fortune: 운세 후보 보면(행운의 곡 → 상수 높은 순) + 후보에서 빠졌지만 해설이 있는 보면, 오늘의 배정. */
+async function fortuneAdminData(): Promise<{ rows: FortuneAdminRow[]; today: FortuneAdminToday | null }> {
+  const [comments, fortune] = await Promise.all([
+    listFortuneComments(),
+    fortuneOfDay(fortuneDay(), true).catch((e) => { console.error("[admin] 오늘의 운세:", e); return null; }),
+  ]);
+  const bodies = new Map(comments.map((c) => [`${c.title}|${c.kind}|${c.diff}`, c.body]));
+  const todayOf = new Map((fortune?.entries ?? []).map((e) => [fortuneChartKey(e.chart), tierName(e.tier)]));
+  const rows: FortuneAdminRow[] = [];
+  const seen = new Set<string>();
+  const add = (c: Pick<FortuneChart, "title" | "kind" | "diff">, constant: number | null) => {
+    const key = fortuneChartKey(c);
+    if (seen.has(key)) return;
+    seen.add(key);
+    rows.push({ title: c.title, kind: c.kind, diff: c.diff, constant, body: bodies.get(key) ?? "", today: todayOf.get(key) ?? "" });
+  };
+  const pool = getFortunePool().slice().sort((a, b) => b.constant - a.constant || a.title.localeCompare(b.title) || a.diff.localeCompare(b.diff));
+  const inPool = new Map(pool.map((c) => [fortuneChartKey(c), c.constant]));
+  for (const e of fortune?.entries ?? []) add(e.chart, inPool.get(fortuneChartKey(e.chart)) ?? null);
+  for (const c of pool) add(c, c.constant);
+  for (const c of comments) if (c.kind === "ST" || c.kind === "DX") add({ title: c.title, kind: c.kind, diff: c.diff }, null);
+  const today = fortune ? {
+    date: fortuneDateText(fortune.day),
+    lines: fortune.entries.map((e) => `${tierName(e.tier)} — ${e.chart.title} [${e.chart.kind}] ${e.chart.diff} ${e.chart.constant.toFixed(1)}`),
+  } : null;
+  return { rows, today };
 }

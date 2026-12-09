@@ -247,3 +247,39 @@ test("songChartId: s + 곡 해시 10자 + 난이도. 모양이 다르면 풀지 
     assert.equal(resolveSongChartId(bad), null, bad);
   }
 });
+
+test("flatten: 태그 정의와 보면별 태그 번호(정의 없는 번호·중복은 버린다)", () => {
+  const m = manifest({
+    tags: [
+      { id: 3, name: "トリル", tag_group: "タップ", sort_index: 3050 },
+      { id: 2, name: "縦連", tag_group: "タップ", sort_index: 3020 },
+      { id: 60, name: "練習におすすめ", tag_group: "おすすめ", sort_index: 1020 },
+    ],
+  });
+  m.charts[0].tags = [3, 2, 99, 3];
+  m.charts[2].tags = [60];
+  const { charts, tags } = flatten(m);
+  assert.deepEqual(tags.map((t) => [t.id, t.name, t.group, t.sort]), [[3, "トリル", "タップ", 3050], [2, "縦連", "タップ", 3020], [60, "練習におすすめ", "おすすめ", 1020]]);
+  assert.deepEqual(charts.find((c) => c.id === "c1").tags, [3, 2]);
+  assert.deepEqual(charts.find((c) => c.id === "c2").tags, [], "태그 없는 보면은 빈 목록");
+  // 예전 manifest(태그 없음)도 읽는다
+  assert.deepEqual(flatten(manifest()).tags, []);
+});
+
+test("chartTags: 곡·종류·난이도로 태그를 정의 순서대로 찾는다", () => {
+  const { chartTags } = require("../../dist/mainotes");
+  const m = manifest({
+    tags: [
+      { id: 3, name: "トリル", tag_group: "タップ", sort_index: 3050 },
+      { id: 2, name: "縦連", tag_group: "タップ", sort_index: 3020 },
+    ],
+  });
+  m.charts[0].tags = [3, 2];
+  const { songs, charts, tags } = flatten(m);
+  const byId = new Map(songs.map((s) => [s.id, s]));
+  setMainotesIndex(charts.map((c) => ({ ...c, title: byId.get(c.songId).title, artist: "", type: byId.get(c.songId).type })), tags);
+  assert.deepEqual(chartTags("alpha", "DX", 4).map((t) => t.name), ["縦連", "トリル"], "정의 순서(sort_index)");
+  assert.deepEqual(chartTags("Alpha", "ST", 4), [], "종류가 다르면 없음");
+  assert.deepEqual(chartTags("Alpha", "DX", 1), [], "난이도가 다르면 없음");
+  assert.deepEqual(chartTags("Gamma", "DX", 4), []);
+});

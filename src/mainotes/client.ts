@@ -64,10 +64,19 @@ export interface FlatSong {
 export interface FlatChart {
   id: string; songId: string; difficulty: number; level: string;
   internalLevel: number; designer: string; hasData: boolean; notes: number;
+  /** 태그 번호 */
+  tags: number[];
 }
+export interface FlatTag { id: number; name: string; group: string; sort: number }
 
-/** manifest 를 DB 에 넣기 좋은 평평한 행으로 바꾼다. 알 수 없는 난이도는 버린다. */
-export function flatten(m: Manifest): { songs: FlatSong[]; charts: FlatChart[] } {
+/** manifest 를 DB 에 넣기 좋은 평평한 행으로 바꾼다. 알 수 없는 난이도는 버린다. 태그는 정의가 있는 번호만 남긴다. */
+export function flatten(m: Manifest): { songs: FlatSong[]; charts: FlatChart[]; tags: FlatTag[] } {
+  const tags: FlatTag[] = [];
+  for (const t of Array.isArray(m.tags) ? m.tags : []) {
+    if (!t || !Number.isInteger(t.id) || typeof t.name !== "string" || !t.name) continue;
+    tags.push({ id: t.id, name: t.name, group: t.tag_group ?? "", sort: Number.isFinite(t.sort_index) ? t.sort_index : 0 });
+  }
+  const knownTags = new Set(tags.map((t) => t.id));
   const songs: FlatSong[] = [];
   for (const s of Object.values(m.songs ?? {})) {
     if (!s || !s.id) continue;
@@ -97,9 +106,10 @@ export function flatten(m: Manifest): { songs: FlatSong[]; charts: FlatChart[] }
       designer: c.notes_designer ?? "",
       hasData: c.has_chart_data === true,
       notes: typeof c.notes === "number" ? c.notes : 0,
+      tags: Array.isArray(c.tags) ? [...new Set(c.tags.filter((t) => knownTags.has(t)))] : [],
     });
   }
-  return { songs, charts };
+  return { songs, charts, tags };
 }
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0" };

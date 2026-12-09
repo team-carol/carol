@@ -99,6 +99,8 @@ type AchievementRecord = PlayRecord & {
   afterAchievement?: number;
   achievementBefore?: number;
   achievementAfter?: number;
+  /** 그날 /운세 내 구간의 곡에서 낸 성과(fortune_clears) */
+  fortune?: boolean;
 };
 
 function details(record: PlayRecord): AchievementRecord {
@@ -191,6 +193,7 @@ function recordRow(record: PlayRecord, rankNo: number, profile: CachedProfile, j
         [
           el("div", { display: "flex", alignItems: "center", gap: 8, minWidth: 0 }, [
             pill(`#${rankNo}`, { color: BRAND.ink2, background: BRAND.surface2, fontSize: 9 }),
+            ...(details(record).fortune ? [pill(msg("achievementCard.fortune"), { color: BRAND.accentSoft, background: "rgba(255,146,148,0.14)", fontSize: 9 })] : []),
             el("span", { color: INK, fontSize: 15, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", flex: 1 }, displayTitle(record.title, translate)),
           ]),
           el("div", { display: "flex", alignItems: "center", gap: 7, marginTop: 5, minWidth: 0 }, [
@@ -280,7 +283,7 @@ export async function renderAchievementCard(
     profile.profileKey, playDay, profile.lastSyncedAt, translate ? 1 : 0,
     clampedPage, pageSize, sortedRecords.length, avatarBuf?.length ?? 0, limited ? 1 : 0, showRating ? 1 : 0, ACH_CARD_VERSION, cardTextSignature(),
     // 개수가 같아도 내용(재AP·상승분)이 바뀔 수 있다.
-    createHash("sha1").update(sortedRecords.map((r) => `${r.title}|${r.musicKind}|${r.diff}|${r.achievementVal}|${r.fc}|${r.sync}|${ratingGain(r)}`).join("\n")).digest("hex").slice(0, 16),
+    createHash("sha1").update(sortedRecords.map((r) => `${r.title}|${r.musicKind}|${r.diff}|${r.achievementVal}|${r.fc}|${r.sync}|${ratingGain(r)}|${details(r).fortune ? 1 : 0}`).join("\n")).digest("hex").slice(0, 16),
   ].join("|");
   const memo = achCardCache.get(cacheKey);
   if (memo) return memo;

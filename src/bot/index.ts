@@ -14,6 +14,7 @@ import { recentEmbeds, rtTableEmbed, searchResultEmbeds, getSearchCtx, parseSear
 import { loadConstants } from "../constants";
 import { loadAliases, loadArtistAliases } from "../aliases";
 import { loadNameTranslations, backfillAreaNames } from "../nameTranslations";
+import { loadFortuneTexts } from "../fortuneTexts";
 import { loadRegistryIndex } from "../simai/registryIndex";
 import { loadMainotesIndex, syncMainotes } from "../mainotes";
 import { mainotesSource } from "../mainotes/source";
@@ -185,6 +186,11 @@ client.once(Events.ClientReady, async (c) => {
     backfillAreaNames().catch((e) => console.error("[names] 지방 이름 수집 실패:", e));
   } catch (e) {
     console.error("[names] 로드 실패:", e);
+  }
+  try {
+    await loadFortuneTexts();
+  } catch (e) {
+    console.error("[운세] 운세 문장 로드 실패(기본 문장을 씀):", e);
   }
   // 서클 공유 이전에 각자 받아 둔 서클로 공유 행을 채운다(이미 있는 행은 그대로). 기다리지 않는다.
   backfillSharedCircles()
@@ -423,13 +429,14 @@ client.on(Events.InteractionCreate, async (i) => {
     try { await photo.handleComponent(i); } catch (e) { console.error("[photo-select]", e); }
     return;
   }
-  // /곡추천·/랜덤 조건 메뉴, /목표 추가·삭제 메뉴, /플레이트 버전 전환(핸들러가 바로 응답한다)
+  // /곡추천·/랜덤 조건 메뉴, /목표 추가·삭제 메뉴, /플레이트 버전 전환, /운세 다른 구간(핸들러가 바로 응답한다)
   if (i.isStringSelectMenu() || i.isUserSelectMenu()) {
     try {
       if (i.customId.startsWith("rec:")) await songrec.handleComponent(i);
       else if (i.customId.startsWith("rnd:")) await random.handleComponent(i);
       else if (i.isStringSelectMenu() && i.customId.startsWith("goal:")) await goal.handleSelect(i);
       else if (i.isStringSelectMenu() && i.customId.startsWith("plate:")) await plate.handleComponent(i);
+      else if (i.isStringSelectMenu() && i.customId.startsWith("fortune:")) await fortune.handleSelect(i);
     } catch (e) {
       console.error("[select]", i.customId.split(":")[0], e);
     }
@@ -466,6 +473,11 @@ client.on(Events.InteractionCreate, async (i) => {
     }
     if (i.customId.startsWith("rnd:")) {
       try { await random.handleComponent(i); } catch (e) { console.error("[random-btn]", e); }
+      return;
+    }
+    // /운세 "구간별 운세": 누른 사람에게만 그날 구간별 행운의 곡
+    if (i.customId.startsWith("fortune:")) {
+      try { await fortune.handleButton(i); } catch (e) { console.error("[fortune-btn]", e); }
       return;
     }
     if (i.customId.startsWith("plate:")) {
