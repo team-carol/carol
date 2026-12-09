@@ -1,6 +1,7 @@
 // /운세 운세 문장 관리 페이지(/admin/fortune-texts, "운세 문장" 탭). 한마디(별 수마다)·행운의 버튼·행운의 색·색 이름·조심할 것 문장을
 // 묶음마다 고치고 개수도 바꾼다(2026-12-08 사용자 요청). 문장마다 한 칸과 − 버튼, 묶음 끝의 + 버튼으로 지우고 더한다(같은 날 사용자 요청 —
 // 처음엔 한 줄에 한 문장인 큰 입력칸이었다). 묶음의 "저장"을 눌러야 반영된다. 저장·검사는 src/fortuneTexts.ts.
+// 저장 안 된 칸(고쳤거나 새로 쓴 칸)과 그 묶음은 노랗게 강조한다(같은 날 사용자 요청, 봇 문구 탭과 같은 표시 — theme.ts `.unsaved`·`.is-dirty`).
 // 디자인 토큰은 theme.ts(캐롤봇 랜딩 디자인 시스템)를 따른다.
 
 import { BASE_CSS, ADMIN_CSS, ADMIN_BADGE, pageHead, topbar, adminTabs } from "./theme";
@@ -93,10 +94,27 @@ function renumber(sec){
   sec.querySelector(".len").textContent=n+'개';
   sec.querySelector(".add").disabled=inputs(sec).length>=MAX_LINES;
 }
-function addLine(sec,value,after){
+// 저장된 문장(서버가 다듬은 값). 지금 칸들과 다르면 그 묶음에 저장 안 된 것이 있다.
+const SAVED=Object.fromEntries(Object.entries(DATA).map(([k,v])=>[k,v.lines.slice()]));
+// 서버와 같은 다듬기(cleanFortuneTexts): 공백을 하나로, 앞뒤 공백은 뺀다.
+function clean(v){return v.replace(/\\s+/g," ").trim();}
+// 칸 강조: 저장된 문장에서 고친 칸, 새로 더해 글을 쓴 칸.
+function markLine(input){const o=input.dataset.orig, v=clean(input.value); input.classList.toggle("unsaved", o===undefined ? !!v : v!==clean(o));}
+// 묶음 강조와 "저장 안 됨": 지운 칸까지 따지려고 묶음 전체를 저장된 값과 견준다. 고친 것을 되돌리면 강조도 사라진다.
+function refresh(sec){
+  inputs(sec).forEach(markLine);
+  const cur=inputs(sec).map(x=>clean(x.value)).filter(Boolean);
+  const dirty=JSON.stringify(cur)!==JSON.stringify(SAVED[sec.dataset.kind]);
+  sec.classList.toggle("is-dirty",dirty);
+  const st=sec.querySelector(".st");
+  if(dirty){ st.className="st warn"; st.textContent="저장 안 됨"; }
+  else if(st.classList.contains("warn")){ st.className="st"; st.textContent=""; }
+}
+function addLine(sec,value,after,orig){
   const line=document.createElement("div"); line.className="line";
   const no=document.createElement("span"); no.className="no";
   const input=document.createElement("textarea"); input.className="crl-input"; input.rows=1; input.maxLength=MAX_LEN; input.value=value; input.placeholder=DATA[sec.dataset.kind].example; input.spellcheck=false;
+  if(orig!==undefined) input.dataset.orig=orig;
   const del=document.createElement("button"); del.className="crl-btn crl-btn--sm del"; del.type="button"; del.textContent="−"; del.title="이 문장 지우기"; del.setAttribute("aria-label","이 문장 지우기");
   line.append(no,input,del);
   const box=sec.querySelector(".lines");
@@ -104,8 +122,7 @@ function addLine(sec,value,after){
   grow(input); check(sec,input); renumber(sec);
   return input;
 }
-function fill(sec,lines){ sec.querySelector(".lines").replaceChildren(); for(const l of lines) addLine(sec,l); renumber(sec); }
-function dirty(sec){ const st=sec.querySelector(".st"); st.className="st"; st.textContent="저장 안 됨"; }
+function fill(sec,lines){ sec.querySelector(".lines").replaceChildren(); for(const l of lines) addLine(sec,l,null,l); renumber(sec); refresh(sec); }
 async function send(sec,lines){
   const st=sec.querySelector(".st");
   st.className="st"; st.textContent="저장 중…";
@@ -113,6 +130,7 @@ async function send(sec,lines){
     const res=await fetch('/api/admin/fortune-texts?code='+encodeURIComponent(TOKEN),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:sec.dataset.kind,lines})});
     const d=await res.json();
     if(d.ok){
+      SAVED[sec.dataset.kind]=d.lines.slice();
       fill(sec,d.lines);
       const tag=sec.querySelector(".state"); tag.textContent=d.custom?"수정됨":"기본값"; tag.classList.toggle("crl-tag--accent",d.custom);
       st.className="st ok"; st.textContent=d.custom?"저장됨":"기본값으로 돌림";
@@ -124,8 +142,8 @@ for(const sec of list.querySelectorAll(".sec")) fill(sec,DATA[sec.dataset.kind].
 list.addEventListener("click",e=>{
   const sec=secOf(e.target); if(!sec)return;
   const b=e.target.closest("button"); if(!b)return;
-  if(b.classList.contains("del")){ b.closest(".line").remove(); renumber(sec); dirty(sec); }
-  else if(b.classList.contains("add")){ addLine(sec,"").focus(); dirty(sec); }
+  if(b.classList.contains("del")){ b.closest(".line").remove(); renumber(sec); refresh(sec); }
+  else if(b.classList.contains("add")){ addLine(sec,"").focus(); refresh(sec); }
   else if(b.classList.contains("save")){
     const lines=inputs(sec).map(x=>x.value);
     if(!lines.some(l=>l.trim())&&!confirm("문장을 모두 지우면 기본 문장으로 돌아갑니다. 저장할까요?")) return;
@@ -137,7 +155,7 @@ list.addEventListener("input",e=>{
   if(e.target.tagName!=="TEXTAREA")return;
   // 붙여 넣은 줄바꿈은 띄어쓰기로(한 칸이 한 문장)
   if(/[\\r\\n]/.test(e.target.value)) e.target.value=e.target.value.replace(/[\\r\\n]+/g," ");
-  const sec=secOf(e.target); grow(e.target); check(sec,e.target); renumber(sec); dirty(sec);
+  const sec=secOf(e.target); grow(e.target); check(sec,e.target); renumber(sec); refresh(sec);
 });
 let resizeTimer; window.addEventListener("resize",()=>{ clearTimeout(resizeTimer); resizeTimer=setTimeout(()=>document.querySelectorAll(".line textarea").forEach(grow),100); });
 list.addEventListener("keydown",e=>{
@@ -145,7 +163,7 @@ list.addEventListener("keydown",e=>{
   e.preventDefault();
   const sec=secOf(e.target);
   if(e.ctrlKey||e.metaKey){ sec.querySelector(".save").click(); return; }
-  if(inputs(sec).length<MAX_LINES){ addLine(sec,"",e.target.closest(".line")).focus(); dirty(sec); }
+  if(inputs(sec).length<MAX_LINES){ addLine(sec,"",e.target.closest(".line")).focus(); refresh(sec); }
 });
 </script>
 </body></html>`;
