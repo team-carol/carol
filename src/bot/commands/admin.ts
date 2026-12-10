@@ -11,7 +11,7 @@ import { color as BRAND, toInt } from "@team-carol/design-system";
 // 별명 관리와 문구 관리를 한 페이지(탭)로 합친 관리자 명령.
 export const data = new SlashCommandBuilder()
   .setName("관리")
-  .setDescription("곡 별명·봇 문구 관리 페이지 열기 (지정된 서버 전용)");
+  .setDescription("캐롤봇 관리 페이지를 엽니다. (관리자 전용)");
 
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
   const adminGuildId = CONFIG.aliasAdminGuildId?.trim();

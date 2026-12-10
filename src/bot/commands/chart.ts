@@ -43,20 +43,20 @@ function typeTag(type?: string): string {
 
 export const data = new SlashCommandBuilder()
   .setName("보면")
-  .setDescription("채보를 재생해봅니다")
+  .setDescription("채보를 재생할 수 있습니다.")
   .addStringOption((o) =>
     o.setName("곡명").setDescription("곡 이름으로 찾기 (별명 가능)").setRequired(false).setAutocomplete(true),
   )
+  .addNumberOption((o) =>
+    o.setName("시작").setDescription("미리보기를 시작할 시각(초)")
+      .setRequired(false).setMinValue(0),
+  )
   .addAttachmentOption((o) =>
-    o.setName("파일").setDescription("simai maidata.txt").setRequired(false),
+    o.setName("파일").setDescription("simai 포맷의 .txt 파일").setRequired(false),
   )
   .addIntegerOption((o) =>
-    o.setName("난이도").setDescription("파일 업로드 시. 생략하면 가장 높은 난이도 (곡명 검색에는 영향 없음)").setRequired(false)
+    o.setName("난이도").setDescription("파일 속 난이도를 결정").setRequired(false)
       .addChoices(...Object.entries(DIFF_LABEL).filter(([v]) => Number(v) <= 5).map(([v, name]) => ({ name, value: Number(v) }))),
-  )
-  .addNumberOption((o) =>
-    o.setName("시작").setDescription("미리보기를 시작할 시각(초). 생략 시 가장 빽빽한 구간")
-      .setRequired(false).setMinValue(0),
   );
 
 /** 곡 이름 자동완성. 네트워크를 쓰지 않고 메모리 인덱스만 본다. */

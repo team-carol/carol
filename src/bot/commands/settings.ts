@@ -10,7 +10,7 @@ import { color as BRAND, toInt } from "@team-carol/design-system";
 
 export const data = new SlashCommandBuilder()
   .setName("설정")
-  .setDescription("웹 설정 페이지 안내");
+  .setDescription("웹에서 캐롤봇 개인 설정을 조작합니다.");
 
 async function buildSettingsContent(userId: string) {
   const baseUrl = getBaseUrl(PORT);

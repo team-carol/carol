@@ -15,9 +15,9 @@ import { withTarget } from "../utils/targetLine";
 // 공개 목록을 나열하는 API 가 없어, 자동완성은 캐롤봇에서 한 번 연 목록을 이름으로 보여 준다(playlistIndex).
 export const data = new SlashCommandBuilder()
   .setName("플레이리스트")
-  .setDescription("maishift 공개 플레이리스트와 내 기록")
-  .addStringOption((opt) => opt.setName("이름").setDescription("목록에서 고르거나 maishift 플레이리스트 번호·주소 입력").setRequired(true).setMaxLength(200).setAutocomplete(true))
-  .addUserOption((opt) => opt.setName("user").setDescription("기록을 볼 유저 (생략 시 본인)").setRequired(false));
+  .setDescription("maishift에 공개된 플레이리스트를 봅니다.")
+  .addStringOption((opt) => opt.setName("이름").setDescription("플레이리스트 번호 또는 주소 입력").setRequired(true).setMaxLength(200).setAutocomplete(true))
+  .addUserOption((opt) => opt.setName("유저").setDescription("기록을 볼 유저").setRequired(false));
 
 const DIFF: Record<string, string> = { BASIC: "BASIC", ADVANCED: "ADVANCED", EXPERT: "EXPERT", MASTER: "MASTER", RE_MASTER: "Re:MASTER" };
 
@@ -31,7 +31,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
     await interaction.reply({ content: msg("playlist.badId"), flags: MessageFlags.Ephemeral });
     return;
   }
-  const targetId = (interaction.options.getUser("user") ?? interaction.user).id;
+  const targetId = (interaction.options.getUser("유저") ?? interaction.user).id;
   const self = targetId === interaction.user.id;
   const friendCode = await getUserFriendCode(targetId);
   if (!friendCode) {

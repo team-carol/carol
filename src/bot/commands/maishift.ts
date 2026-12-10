@@ -8,12 +8,12 @@ import { maishiftErrorText } from "../utils/notRegistered";
 // 아이디만 입력하면 바로 연동된다(본인 확인 없음 — maishift 프로필은 공개 데이터라서).
 export const data = new SlashCommandBuilder()
   .setName("마이시프트")
-  .setDescription("maishift 계정 연동")
+  .setDescription("maishift 계정을 연동하거나 해제합니다.")
   .addSubcommand((sub) =>
     sub.setName("연동").setDescription("maishift 아이디를 연동합니다")
       .addStringOption((opt) => opt.setName("아이디").setDescription("maishift 프로필 주소의 아이디 (maimai.shiftpsh.com/profile/아이디)").setRequired(true).setMaxLength(40)),
   )
-  .addSubcommand((sub) => sub.setName("해제").setDescription("maishift 연동을 해제하고 maishift 기록으로 만든 성과를 삭제합니다"));
+  .addSubcommand((sub) => sub.setName("해제").setDescription("maishift 연동을 해제합니다."));
 
 const HANDLE = /^[^\s/?#%]{1,40}$/;
 

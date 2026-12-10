@@ -38,7 +38,7 @@ function shuffle<T>(arr: T[]): T[] {
 // 옵션 없이 실행하면 조건 창(본인에게만 보임)이 먼저 뜬다. 고르고 "뽑기" 를 누르면 채널에 결과가 올라간다.
 export const data = new SlashCommandBuilder()
   .setName("랜덤")
-  .setDescription("조건을 골라 곡을 랜덤 추천 (다시 뽑기·조건 바꾸기 버튼)");
+  .setDescription("조건에 맞춰 곡을 랜덤으로 추천해 줍니다.");
 
 const DIFF_NAME: Record<string, string> = { BASIC: "BASIC", ADVANCED: "ADVANCED", EXPERT: "EXPERT", MASTER: "MASTER", RE_MASTER: "Re:MASTER" };
 

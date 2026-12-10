@@ -18,10 +18,10 @@ import { withTarget } from "../utils/targetLine";
 // /플레이트: 버전 플레이트(極·将·神·舞舞·覇者) 진행도. 버전을 고르면 그 플레이트의 남은 보면까지.
 export const data = new SlashCommandBuilder()
   .setName("플레이트")
-  .setDescription("버전 플레이트(極·将·神·舞舞·覇者) 진행도")
-  .addUserOption((opt) => opt.setName("user").setDescription("조회할 유저 (생략 시 본인)").setRequired(false))
-  .addStringOption((opt) => opt.setName("버전").setDescription("고르면 그 플레이트의 남은 보면까지 (예: 祭, FESTiVAL)").setRequired(false).setAutocomplete(true))
-  .addStringOption((opt) => opt.setName("종류").setDescription("버전을 고를 때 남은 보면을 볼 종류 (기본: 남은 보면이 가장 적은 종류)").setRequired(false)
+  .setDescription("버전 플레이트(極·将·神·舞舞·覇者) 진행도를 봅니다.")
+  .addUserOption((opt) => opt.setName("유저").setDescription("조회할 유저").setRequired(false))
+  .addStringOption((opt) => opt.setName("버전").setDescription("해당 버전의 남은 곡").setRequired(false).setAutocomplete(true))
+  .addStringOption((opt) => opt.setName("종류").setDescription("플레이트 종류 (버전 필요)").setRequired(false)
     .addChoices(...PLATE_TYPES.map((t) => ({ name: t, value: t }))));
 
 /** 자동완성은 대상 유저의 지역을 아직 모르므로 두 지역 중 더 앞선 쪽까지 보여 준다. */
@@ -45,7 +45,7 @@ export async function autocomplete(interaction: AutocompleteInteraction): Promis
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
   const prefix = interaction.options.getString("버전")?.trim() || null;
   const type = interaction.options.getString("종류") as PlateType | null;
-  await show(interaction, (interaction.options.getUser("user") ?? interaction.user).id, prefix, type && PLATE_TYPES.includes(type) ? type : null);
+  await show(interaction, (interaction.options.getUser("유저") ?? interaction.user).id, prefix, type && PLATE_TYPES.includes(type) ? type : null);
 }
 
 /** 플레이트 종류 → stats/plate-difficulty 의 키. 覇者 는 추정이 없다. */

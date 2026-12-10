@@ -33,7 +33,7 @@ import * as history from "./history";
 //            유저 photo:user:<주인>:<선택>, 만들기 photo:make:<대상>:<선택>.
 export const data = new SlashCommandBuilder()
   .setName("사진관")
-  .setDescription("프로필·레이팅표·성과 같은 이미지를 한곳에서 만들기");
+  .setDescription("사진관에서 모든 이미지를 출력할 수 있습니다.");
 
 const KINDS = ["rating", "profile", "history", "achievement", "stamp", "circle"] as const;
 type Kind = (typeof KINDS)[number];
