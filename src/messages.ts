@@ -140,55 +140,27 @@ export const MESSAGES = {
   "newsSettings.badChannel": "봇이 글을 쓸 수 있는 텍스트 채널을 지정해주세요.",
   "newsSettings.hint": "채널을 지정하면 켜지고, `해제` 옵션으로 끕니다. 새 공지만 올라가며 과거 공지는 올리지 않습니다.",
 
-  // ── 서버 입장 인사·캐롤봇 공지 채널 (src/bot/welcome.ts) ─────────────────
-  // {start}·{help} 는 누르면 입력창에 들어가는 명령 멘션, {channel} 은 채널 멘션.
-  "welcome.title": "## 안녕하세요, 캐롤봇입니다!",
-  "welcome.body": "maimai DX 프로필, 레이팅표, 그날의 성과를 이 서버에서 바로 볼 수 있게 도와 드립니다.\n{start} 명령으로 maishift 아이디를 연동하면 바로 쓸 수 있고, 명령어 설명은 {help} 에 모아 두었습니다.",
-  "welcome.announce.followed": "📢 **캐롤봇 공지**\n업데이트와 점검 소식이 {channel} 에 올라오도록 캐롤봇 공지 채널과 연결해 두었습니다.",
-  "welcome.announce.needPermission": "📢 **캐롤봇 공지**\n업데이트와 점검 소식을 받으려면 캐롤봇에 **웹후크 관리** 권한이 필요합니다. 권한을 준 뒤 아래 버튼으로 공지 받을 채널을 골라 주세요.",
-  "welcome.announce.failed": "📢 **캐롤봇 공지**\n캐롤봇 공지 채널과 연결하지 못했습니다. 아래 버튼으로 다시 연결할 수 있습니다.",
-  "welcome.announce.off": "📢 **캐롤봇 공지**\n지금은 캐롤봇 공지를 받는 채널이 없습니다. 아래 버튼으로 다시 받을 수 있습니다.",
-  "welcome.moveButton": "공지 채널 옮기기·끄기",
-  "welcome.chooseButton": "공지 받을 채널 고르기",
-  "welcome.createButton": "캐롤봇 채널 만들기",
-  "welcome.adminHint": "-# 버튼은 서버 관리 권한이 있는 분만 누를 수 있습니다.",
-  "welcome.adminOnly": "서버 관리 권한이 있는 분만 공지 설정을 바꿀 수 있습니다.",
-  "welcome.disabled": "지금은 연결할 캐롤봇 공지 채널이 없습니다.",
-  "welcome.busy": "공지 설정을 처리하는 중입니다. 잠시 뒤 다시 시도해 주세요.",
-  "welcome.panelTitle": "### 캐롤봇 공지 채널",
-  "welcome.panelFollowed": "지금은 {channel} 에 공지가 올라옵니다. 옮길 채널을 고르거나 공지를 끌 수 있습니다.",
-  "welcome.panelNone": "지금은 공지를 받는 채널이 없습니다. 공지를 받을 채널을 골라 주세요.",
-  "welcome.pickPlaceholder": "공지를 받을 채널",
-  "welcome.offButton": "공지 끄기",
-  "welcome.moved": "이제 캐롤봇 공지가 {channel} 에 올라옵니다.",
-  "welcome.already": "캐롤봇 공지는 이미 {channel} 에 올라오고 있습니다.",
-  "welcome.turnedOff": "캐롤봇 공지 받기를 껐습니다. 다시 받으려면 인사 메시지의 버튼으로 채널을 골라 주세요.",
-  "welcome.notFollowing": "지금은 캐롤봇 공지를 받는 채널이 없습니다.",
-  "welcome.needWebhookPerm": "캐롤봇에 {channel} 채널의 **웹후크 관리** 권한이 없어 공지를 연결할 수 없습니다. 서버 설정 → 역할에서 캐롤봇 역할에 권한을 준 뒤 다시 시도해 주세요.",
-  "welcome.needWebhookPermGuild": "캐롤봇에 **웹후크 관리** 권한이 없어 공지 연결을 바꿀 수 없습니다. 서버 설정 → 역할에서 캐롤봇 역할에 권한을 준 뒤 다시 시도해 주세요.",
-  "welcome.needChannelPerm": "캐롤봇 채널을 만들려면 캐롤봇에 **채널 관리** 권한이 필요합니다. 서버 설정 → 역할에서 캐롤봇 역할에 권한을 준 뒤 다시 시도해 주세요.",
-  "welcome.followFailed": "캐롤봇 공지 채널과 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
-  "welcome.createFailed": "채널을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
-  "welcome.badChannel": "공지는 텍스트 채널이나 공지 채널로만 받을 수 있습니다.",
-  "welcome.created": "{channel} 채널을 만들고 캐롤봇 공지를 그쪽으로 옮겼습니다.",
-  "welcome.reused": "만들어 둔 {channel} 채널로 캐롤봇 공지를 옮겼습니다.",
-  // 디스코드 채널 이름 규칙(소문자, 띄어쓰기 대신 -)을 따른다.
-  "welcome.channelName": "캐롤봇-공지",
-  "welcome.channelTopic": "캐롤봇 업데이트와 점검 소식이 올라오는 채널입니다.",
-  // 서버 감사 로그에 남는 이유
-  "welcome.auditFollow": "캐롤봇 공지 채널 팔로우",
-  "welcome.auditUnfollow": "캐롤봇 공지 채널 팔로우 해제",
-  "welcome.auditCreate": "캐롤봇 공지 채널 만들기",
+  // ── 처음 추가했을 때 인사·시작 안내 (src/bot/welcome.ts) ───────────────
+  // 서버에 추가하면 그 서버 채널에, 앱을 내 계정에 추가하면 DM 으로 같은 안내를 보낸다. 문구는 2026-12-10 사용자가 정했다.
+  // {link}·{profile}·{rating}·{achievement}·{help}·{bookmarklet} 은 누르면 입력창에 들어가는 명령 멘션.
+  "welcome.title": "## 우리 처음 만나네요!",
+  "welcome.body": "> 캐롤봇은 디스코드에서 maimai DX의 프로필과 성과를 쉽게 공유할 수 있도록 도와줍니다.",
+  "welcome.stepsTitle": "### 어떻게 사용하나요?",
+  "welcome.steps": "1. 먼저 maishift에 maimai DX 기록을 업로드해 주세요!\n2. {link} 명령어로 캐롤봇과 maishift를 연동할 수 있어요.\n3. {profile} {rating} {achievement} 등 다양한 명령어를 사용해 보세요!\n4. 더 많은 명령어는 {help}을 통해 확인하실 수 있습니다.",
+  "welcome.extra": "-# 더 많은 기능을 사용하고 싶으시다면 {bookmarklet} 명령어를 확인해 보세요!",
 
   // ── /도움말 (src/bot/commands/help.ts) ──────────────────────────────────
-  // 명령 줄은 {command}(누르면 입력창에 들어가는 멘션) + {description}(/관리 → 명령어의 설명).
-  "help.title": "## 캐롤봇 도움말",
-  "help.intro": "처음이라면 {start} 명령으로 maishift 아이디를 연동해 주세요. 명령어를 누르면 입력창에 바로 들어갑니다.",
-  "help.group.start": "### 시작하기",
-  "help.group.records": "### 기록 보기",
-  "help.group.songs": "### 곡 고르기",
-  "help.group.server": "### 서버와 그 밖",
-  "help.row": "{command} {description}",
+  // 묶음마다 아이콘 + 제목, 명령은 인용 막대 안에 "{command} - {description}" 한 줄씩({command} 는 누르면 입력창에 들어가는 멘션).
+  // 설명은 명령어 설명 그대로(/관리 → 명령어에서 바꾼 값, 2026-12-10 사용자가 배포봇에서 모두 다듬어 두었다).
+  "help.title": "## 👋 안녕하세요, 캐롤봇입니다!",
+  "help.intro": "디스코드에서 maimai DX의 프로필과 성과를 쉽게 공유할 수 있도록 도와줍니다.\n-# 서비스 버전 `{version}`",
+  "help.group.start": "### 🔰 시작하기",
+  "help.group.records": "### 📊 기록 보기",
+  "help.group.songs": "### 🎵 곡 고르기",
+  "help.group.server": "### ⚙️ 서버와 그 밖",
+  "help.row": "> {command} - {description}",
+  "help.invite": "캐롤봇 초대하기",
+  "help.footer": "-# 명령어를 누르면 바로 입력할 수 있어요 ✦ 기록 데이터 maishift 제공",
 
   // ── 공통 (서버/권한) ────────────────────────────────────────────────────
   "common.guildOnly": "서버에서만 사용 가능합니다.",

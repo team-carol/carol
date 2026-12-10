@@ -32,6 +32,7 @@ src/web/
 | Task | Location | Notes |
 |---|---|---|
 | Add HTTP route | `index.ts` | Follow `if (req.method && url.pathname)` chains. |
+| 디스코드 이벤트 웹후크 | `discordEvents.ts` | `POST /discord/events`: 앱 공개 키로 Ed25519 서명(timestamp + 원문 본문) 확인(틀리면 401), PING·이벤트는 본문 없이 204. APPLICATION_AUTHORIZED 는 봇이 넣은 처리 함수(`setDiscordEventHandler`)로 → 앱을 내 계정에 추가한 사람에게 시작 안내 DM(`src/bot/welcome.ts`). 봇 없이 웹만 띄우면 503. |
 | Change install guide | `guidePage()` in `index.ts` | PC/mobile tabs. |
 | Change settings UI | `settingsPage.ts` | Inline HTML/CSS/JS; no framework. |
 | Change settings API | `index.ts` settings API block | `/api/settings`, `/privacy`, `/preset`, `/bookmarklet`. |

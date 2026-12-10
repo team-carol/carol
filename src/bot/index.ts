@@ -55,7 +55,8 @@ import * as photo        from "./commands/photo";
 import * as plate        from "./commands/plate";
 import * as playlist     from "./commands/playlist";
 import * as help         from "./commands/help";
-import { welcomeGuild, welcomeMissedGuilds, handleWelcomeButton, handleWelcomeSelect } from "./welcome";
+import { welcomeGuild, welcomeMissedGuilds, welcomeUser, type AuthorizedEvent } from "./welcome";
+import { setDiscordEventHandler } from "../web/discordEvents";
 import { setLiveCommands } from "./utils/commandMention";
 import { initMaishift } from "../maishift";
 import { guardSlowAck } from "./utils/slowAck";
@@ -114,8 +115,12 @@ client.on(Events.ShardError, (error) => console.error("[discord] shard error:", 
 async function syncCommands(): Promise<void> {
   const rest = new REST({ version: "10" }).setToken(CONFIG.token);
   try {
-    const app = (await rest.get(Routes.currentApplication())) as { flags?: number };
+    const app = (await rest.get(Routes.currentApplication())) as { flags?: number; verify_key?: string };
     setActivityAvailable(((app.flags ?? 0) & APPLICATION_FLAG_EMBEDDED) !== 0);
+    // 디스코드 이벤트 웹후크(/discord/events): 앱을 내 계정에 추가하면 시작 안내 DM(src/bot/welcome.ts). 서명은 앱 공개 키로 확인한다.
+    setDiscordEventHandler(app.verify_key ?? "", (data) => {
+      welcomeUser(client, data as AuthorizedEvent).catch((e) => console.error("[welcome] 앱 추가 DM", e));
+    });
   } catch (e) {
     console.warn("[activity] 애플리케이션 정보 조회 실패:", (e as Error).message);
   }
@@ -256,7 +261,7 @@ function schedulePresenceUpdate(): void {
 onMessagesReloaded(updatePresence);
 client.on(Events.GuildCreate, schedulePresenceUpdate);
 client.on(Events.GuildDelete, schedulePresenceUpdate);
-// 서버에 새로 들어오면 인사하고 캐롤봇 공지 채널을 연결한다(src/bot/welcome.ts, 서버마다 한 번).
+// 서버에 새로 들어오면 인사와 시작 안내를 올린다(src/bot/welcome.ts, 서버마다 한 번).
 client.on(Events.GuildCreate, (guild) => {
   welcomeGuild(guild).catch((e) => console.error(`[welcome] guild=${guild.id}`, e));
 });
@@ -437,13 +442,6 @@ client.on(Events.InteractionCreate, async (i) => {
     }
     return;
   }
-  // 서버 입장 인사의 "공지 채널 옮기기·끄기" → 채널 고르기(핸들러가 바로 응답한다)
-  if (i.isChannelSelectMenu()) {
-    if (i.customId === "welcome:pick") {
-      try { await handleWelcomeSelect(i); } catch (e) { console.error("[welcome-select]", e); }
-    }
-    return;
-  }
   // /사진관 사진 종류·이용자 선택(핸들러가 바로 defer 한다)
   if ((i.isStringSelectMenu() || i.isUserSelectMenu()) && i.customId.startsWith("photo:")) {
     try { await photo.handleComponent(i); } catch (e) { console.error("[photo-select]", e); }
@@ -465,11 +463,6 @@ client.on(Events.InteractionCreate, async (i) => {
   if (i.isButton()) {
     if (i.customId.startsWith("report:")) {
       try { await report.handleButton(i); } catch (e) { console.error("[report-btn]", e); }
-      return;
-    }
-    // 서버 입장 인사 버튼(공지 채널 옮기기·끄기, 캐롤봇 채널 만들기): 핸들러가 바로 응답하고 비공개로 답한다.
-    if (i.customId.startsWith("welcome:")) {
-      try { await handleWelcomeButton(i); } catch (e) { console.error("[welcome-btn]", e); }
       return;
     }
     // /보면 "디스코드에서 보기": 첫 응답이 Activity 띄우기여야 해서 대신 defer(guardSlowAck) 하기 전에 처리한다.

@@ -135,18 +135,16 @@ PostgreSQL 컨테이너, 봇 컨테이너(Node 22 빌드)를 함께 띄우고 �
   "aliasAdminGuildId": "",        // 선택: /관리 (별명·문구 관리)를 허용할 guildId
   "carolIssueBaseUrl": "",        // 선택: carol-issue 제보 연동 주소
   "carolSharedSecret": "",        // 선택: carol-issue와 동일한 공유 secret (hex)
-  "carolIssueGuildId": "",        // 선택: DM 제보 시 대표 guildId (없으면 DM 채널 ID로 폴백)
-  "carolAnnounceChannelId": ""    // 선택: 캐롤봇 공식 공지(Announcement) 채널 ID. 서버에 들어올 때 인사 채널을 이 채널의 팔로워로 등록
+  "carolIssueGuildId": ""         // 선택: DM 제보 시 대표 guildId (없으면 DM 채널 ID로 폴백)
 }
 ```
 
 - **`encryptionKey`**: 최초 실행 시 비어 있으면 32자 랜덤 키를 생성해 이 파일에 **직접 다시 기록**합니다. 첫 실행 이후에는 `config.json`을 덮어쓰지 말고, 값이 생성된 뒤에는 그대로 보관하세요(바뀌면 저장된 세션 쿠키를 복호화할 수 없게 됩니다).
 - **`baseUrl`**: 비워두면 `http://localhost:{webPort}`를 로컬 개발 URL로 사용하고 `/sync`, `/settings`를 토큰 없이도 미리보기할 수 있습니다. Cloudflare Tunnel 등으로 배포한 뒤에는 반드시 공개 HTTPS URL을 입력해야 북마클릿이 올바른 주소로 동작합니다.
-- **`discordInviteUrl`**: 비워두면 `/invite`가 `clientId` 기준으로 기본 초대 링크(`permissions=2952809488`, `integration_type=0`, `scope=applications.commands bot`)를 생성합니다. 권한을 직접 조정한 OAuth2 URL이 있다면 여기에 넣으세요.
+- **`discordInviteUrl`**: 비워두면 `/invite`가 `clientId` 기준으로 기본 초대 링크(`permissions=2415938560`, `integration_type=0`, `scope=applications.commands bot`)를 생성합니다. 권한을 직접 조정한 OAuth2 URL이 있다면 여기에 넣으세요.
 - **`aliasAdminGuildId`**: `/관리` 명령으로 관리 웹페이지(곡 별명·봇 문구)를 열 수 있는 서버(guild) ID. 비워두면 어디서도 `/관리`가 비활성화됩니다. 별명 데이터는 PostgreSQL `song_aliases` 테이블에 저장되며 최초 실행 시 번들 시드(`src/data/aliasSeed.ts`)로 자동 채워집니다.
 - **`carolIssueBaseUrl` / `carolSharedSecret`**: [carol-issue](https://github.com/team-carol) 제보 연동. 둘 다 채워야 `/문의`·"이슈로 등록"이 활성화됩니다. secret은 carol-issue의 `CAROL_SHARED_SECRET`과 동일해야 합니다.
 - **`carolIssueGuildId`**: DM에서 제보할 때 payload에 넣을 `guildId` 폴백값.
-- **`carolAnnounceChannelId`**: 캐롤봇 공식 디스코드의 공지(Announcement) 채널 ID. 봇이 서버에 새로 들어오면 인사 메시지를 올린 채널을 이 채널의 팔로워로 등록해 공지가 그 서버에도 올라오게 합니다(`src/bot/welcome.ts`). 배포 봇이 그 서버에 들어가 있어야 하고, 비워 두면 인사만 하고 공지 연결·버튼은 나오지 않습니다.
 
 ## 환경 변수
 
@@ -164,6 +162,7 @@ PostgreSQL 컨테이너, 봇 컨테이너(Node 22 빌드)를 함께 띄우고 �
 | 경로 | 설명 |
 |------|------|
 | `GET /invite` | Discord 봇 초대 링크로 302 리다이렉트 |
+| `POST /discord/events` | Discord 이벤트 웹후크(앱 공개 키로 서명 확인). 앱을 내 계정에 추가하면 시작 안내 DM |
 | `GET /api/stats` | 공개 통계 JSON (`userCount`, `serverCount`, `version`) — 랜딩 페이지용, CORS 허용 |
 | `GET /sync?code=...` | 북마클릿 설치 가이드 (PC/모바일) |
 | `POST /sync?code=...` | 북마클릿이 수집한 HTML을 받아 파싱·저장하는 실제 동기화 엔드포인트 |
@@ -203,9 +202,9 @@ PostgreSQL 컨테이너, 봇 컨테이너(Node 22 빌드)를 함께 띄우고 �
 | `/관리` | 관리 웹페이지 열기 — 곡 별명·이름 번역·봇 문구·명령어(이름·설명·옵션 순서)·채보 등록·패치노트 탭 (`aliasAdminGuildId` 서버 전용) |
 | `/상태` | 봇/서버 상태, 배포 버전 확인 |
 | `/문의` | 모달에 작성한 내용을 GitHub 이슈로 등록 (미리보기 후 생성) |
-| `/도움말` | 명령어를 묶음별(시작하기·기록 보기·곡 고르기·서버와 그 밖)로 한 줄씩. 명령어를 누르면 입력창에 들어간다(본인에게만 보임) |
+| `/도움말` | 인사·서비스 버전과 명령어를 묶음별(🔰 시작하기·📊 기록 보기·🎵 곡 고르기·⚙️ 서버와 그 밖)로 "명령어 - 설명" 한 줄씩, 아래 초대 링크 버튼. 명령어를 누르면 입력창에 들어간다(본인에게만 보임) |
 
-> 봇을 서버에 새로 추가하면 시스템 채널(없으면 봇이 글을 쓸 수 있는 첫 텍스트 채널)에 인사 메시지를 올리고, `carolAnnounceChannelId` 가 있으면 그 채널을 캐롤봇 공지 채널에 연결합니다. 인사 메시지의 **공지 채널 옮기기·끄기**, **캐롤봇 채널 만들기** 버튼은 서버 관리 권한이 있는 사람만 누를 수 있습니다. 서버마다 한 번만 인사합니다.
+> 봇을 서버에 새로 추가하면 시스템 채널(없으면 봇이 글을 쓸 수 있는 첫 텍스트 채널)에 "우리 처음 만나네요!" 인사와 사용 순서(maishift 에 기록 업로드 → `/마이시프트 연동` → `/프로필` `/레이팅표` `/성과` → `/도움말`)를 한 메시지로 올립니다(서버마다 한 번). 앱을 내 계정에 추가하면 같은 안내를 DM 으로 보냅니다(사람마다 한 번, Discord 이벤트 웹후크 설정 필요 — `docs/DEPLOY.md`).
 
 > 메시지 우클릭 → 앱 → **"이슈로 등록"** 컨텍스트 메뉴로도 제보할 수 있습니다. `/문의`·"이슈로 등록"은 `carolIssueBaseUrl`/`carolSharedSecret`이 설정된 경우에만 동작합니다.
 
@@ -226,7 +225,7 @@ PostgreSQL 컨테이너, 봇 컨테이너(Node 22 빌드)를 함께 띄우고 �
 
 ## 봇 초대
 
-배포된 `baseUrl` 기준으로 `https://your-domain.example/invite`에 접속하면 Discord 초대 링크로 이동합니다. 기본 초대 링크는 `clientId`에서 생성되며, 권한값 `2952809488`(채널 보기·메시지 보내기·링크 첨부·역할 관리·명령어 사용 + 서버 입장 인사의 공지 연결에 쓰는 **웹후크 관리**·전용 채널을 만드는 **채널 관리**)을 포함합니다. 권한을 직접 조정하려면 Discord Developer Portal에서 만든 OAuth2 URL을 `discordInviteUrl`에 넣으세요. 봇 프로필의 "앱 추가" 버튼은 이 링크가 아니라 Developer Portal → Installation 의 Default Install Settings(길드 설치 scope `bot`·`applications.commands`, 같은 권한)를 따르므로 그쪽도 맞춰 둡니다.
+배포된 `baseUrl` 기준으로 `https://your-domain.example/invite`에 접속하면 Discord 초대 링크로 이동합니다. 기본 초대 링크는 `clientId`에서 생성되며, 자동 역할 기능에 필요한 권한값 `2415938560`을 포함합니다. 권한을 직접 조정하려면 Discord Developer Portal에서 만든 OAuth2 URL을 `discordInviteUrl`에 넣으세요. 봇 프로필의 "앱 추가" 버튼은 이 링크가 아니라 Developer Portal → Installation 의 Default Install Settings(길드 설치 scope `bot`·`applications.commands`, 같은 권한)를 따르므로 그쪽도 맞춰 둡니다.
 
 ## 개발 문서
 

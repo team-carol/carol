@@ -326,8 +326,8 @@ test("patch_notes 게시·미확인 조회·ack", async () => {
   } finally { try { await client.end(); } catch {} await pg.stop(); }
 });
 
-// 서버 입장 인사(src/bot/welcome.ts): 서버마다 한 번만 자리를 잡고(다시 들어와도 다시 인사하지 않게), 주어진 칸만 고친다.
-test("guild_welcomes: 서버마다 한 번, 칸별 수정", async () => {
+// 처음 추가했을 때 인사(src/bot/welcome.ts): 서버·사람마다 한 번만 자리를 잡는다(다시 추가해도 다시 보내지 않게).
+test("guild_welcomes·user_welcomes: 서버·사람마다 한 번", async () => {
   const pg = await temporaryPostgres();
   try {
     const { PostgresStorage } = require("../dist/storage/postgres");
@@ -342,15 +342,23 @@ test("guild_welcomes: 서버마다 한 번, 칸별 수정", async () => {
       assert.equal(fresh.channelId, "");
       assert.ok(fresh.welcomedAt > 0);
       await db.updateGuildWelcome(g, { channelId: "c1", messageId: "m1" });
-      await db.updateGuildWelcome(g, { followChannelId: "c1", followWebhookId: "w1", createdChannelId: undefined });
-      let row = await db.getGuildWelcome(g);
-      assert.deepEqual([row.channelId, row.messageId, row.followChannelId, row.followWebhookId, row.createdChannelId], ["c1", "m1", "c1", "w1", ""]);
-      await db.updateGuildWelcome(g, { followChannelId: "", followWebhookId: "", createdChannelId: "c2" });
-      row = await db.getGuildWelcome(g);
-      assert.deepEqual([row.messageId, row.followChannelId, row.followWebhookId, row.createdChannelId], ["m1", "", "", "c2"]);
-      await db.updateGuildWelcome("없는서버", { channelId: "x" });
+      const row = await db.getGuildWelcome(g);
+      assert.deepEqual([row.channelId, row.messageId], ["c1", "m1"]);
+      await db.updateGuildWelcome("없는서버", { channelId: "x", messageId: "y" });
       assert.equal(await db.getGuildWelcome("없는서버"), null, "행이 없으면 만들지 않는다");
+      // 공지 연결용 칸은 39 에서 지웠다
+      const cols = (await db.pool.query("SELECT column_name FROM information_schema.columns WHERE table_name='guild_welcomes'")).rows.map((r) => r.column_name).sort();
+      assert.deepEqual(cols, ["channel_id", "guild_id", "message_id", "welcomed_at"]);
+
+      const u = `u-${process.pid}-${Date.now()}`;
+      assert.equal(await db.getUserWelcome(u), null);
+      assert.equal(await db.claimUserWelcome(u), true);
+      assert.equal(await db.claimUserWelcome(u), false, "앱을 다시 추가해도 DM 을 다시 보내지 않는다");
+      assert.equal((await db.getUserWelcome(u)).dmSent, false);
+      await db.markUserWelcomeSent(u);
+      assert.equal((await db.getUserWelcome(u)).dmSent, true);
       await db.pool.query("DELETE FROM guild_welcomes WHERE guild_id=$1", [g]);
+      await db.pool.query("DELETE FROM user_welcomes WHERE discord_user_id=$1", [u]);
     } finally { await db.close(); }
   } finally { await pg.stop(); }
 });

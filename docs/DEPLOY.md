@@ -19,9 +19,10 @@ the retired tunnel and its old-domain DNS record in Cloudflare. Keep
 
 ## Install settings and the welcome message
 
-When the bot joins a server it posts a welcome message and, if `carolAnnounceChannelId` is set, follows that announcement channel into the welcome channel (`src/bot/welcome.ts`). Following needs **Manage Webhooks** and the "캐롤봇 채널 만들기" button needs **Manage Channels**; `/invite` asks for both (permissions `2952809488`). The bot profile's "Add App" button does not use `/invite`: in the Developer Portal, **Installation → Default Install Settings → Guild Install**, add the `bot` scope (next to `applications.commands`) and the same permissions, for each application (dev and production). Without the `bot` scope the app installs only its commands and the bot never joins, so no welcome is posted.
+When the app is first added, it sends a greeting with a short start guide (`src/bot/welcome.ts`). Configure both in the Developer Portal for each application (dev and production):
 
-The production bot must be a member of the server that owns `carolAnnounceChannelId`, and that channel must be an Announcement channel (Community servers only).
+1. **Added to a server**: the bot posts the guide in the server's system channel. The bot profile's "Add App" button does not use `/invite`. Under **Installation → Default Install Settings → Guild Install**, add the `bot` scope next to `applications.commands`, with the same permissions as `/invite` (`2415938560`). Without the `bot` scope the app installs only its commands, the bot never joins the server, and no guide is posted.
+2. **Added to a user account**: the gateway never reports this, so the bot receives it as a Discord event webhook and DMs the guide. Under **Webhooks**, set **Endpoint URL** to `{baseUrl}/discord/events` (production: `https://maimai.team-carol.com/discord/events`). Turn on **Events**, select **APPLICATION_AUTHORIZED**, and save. The bot must be running, because it loads the app's public key at startup to verify Discord's signature. While it is down the endpoint answers 503 and Discord's check fails. Discord also sends invalid signatures on purpose; the endpoint rejects them with 401, as Discord requires.
 
 ## Discord Activity (chart player inside Discord)
 
