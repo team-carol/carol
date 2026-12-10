@@ -17,6 +17,12 @@ Remove `CF_TUNNEL_TOKEN_OLD` from the deployment host's `.env` and delete
 the retired tunnel and its old-domain DNS record in Cloudflare. Keep
 `CF_TUNNEL_TOKEN` set to the current domain's tunnel token.
 
+## Install settings and the welcome message
+
+When the bot joins a server it posts a welcome message and, if `carolAnnounceChannelId` is set, follows that announcement channel into the welcome channel (`src/bot/welcome.ts`). Following needs **Manage Webhooks** and the "캐롤봇 채널 만들기" button needs **Manage Channels**; `/invite` asks for both (permissions `2952809488`). The bot profile's "Add App" button does not use `/invite`: in the Developer Portal, **Installation → Default Install Settings → Guild Install**, add the `bot` scope (next to `applications.commands`) and the same permissions, for each application (dev and production). Without the `bot` scope the app installs only its commands and the bot never joins, so no welcome is posted.
+
+The production bot must be a member of the server that owns `carolAnnounceChannelId`, and that channel must be an Announcement channel (Community servers only).
+
 ## Discord Activity (chart player inside Discord)
 
 Optional. Without it the bot works as before and `/보면` shows no "디스코드에서 보기" button. Since 2.6.1 the button is hidden and the `/검색` "채보 보기" links point to the mai-notes chart page instead of the Activity (`SHOW_ACTIVITY_ENTRIES` in `src/activity.ts`): Discord has blocked Activities in South Korea since 2026-07, so only developer-team members can launch them there.

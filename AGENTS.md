@@ -27,6 +27,7 @@ carol/
 |---|---|---|
 | Bot startup / command registration | `src/bot/index.ts` | Also starts the web server and routes button `customId`s. |
 | Slash command behavior | `src/bot/commands/` | Korean command names; modules export `data` + `execute`. |
+| Server join welcome / 캐롤봇 공지 연결 | `src/bot/welcome.ts` | `GuildCreate` → welcome message + follow `carolAnnounceChannelId` (once per server, `guild_welcomes`). `/도움말` is `src/bot/commands/help.ts`. |
 | Recent/search/rating embeds | `src/bot/utils/embeds.ts` | Button builders and paginated embed assembly. |
 | Rating-card PNG | `src/bot/utils/ratingCard.ts` | satori + resvg, no JSX; DB render cache by sync time/version. |
 | Auto role tiers | `src/bot/utils/roles.ts` | Guild auto-role toggle is `/서버설정`, not user `/설정`. |

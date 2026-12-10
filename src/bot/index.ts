@@ -53,6 +53,9 @@ import { PENDING_FEATURES } from "../maishift/features";
 import * as photo        from "./commands/photo";
 import * as plate        from "./commands/plate";
 import * as playlist     from "./commands/playlist";
+import * as help         from "./commands/help";
+import { welcomeGuild, welcomeMissedGuilds, handleWelcomeButton, handleWelcomeSelect } from "./welcome";
+import { setLiveCommands } from "./utils/commandMention";
 import { initMaishift } from "../maishift";
 import { guardSlowAck } from "./utils/slowAck";
 import { handleTrackButton } from "./utils/trackDetail";
@@ -63,7 +66,7 @@ import { setActivityAvailable, entryPointCommands, APPLICATION_FLAG_EMBEDDED, EN
 type Command = { data: { toJSON(): object; name: string }; execute: (i: ChatInputCommandInteraction) => Promise<void>; autocomplete?: (i: AutocompleteInteraction) => Promise<void> };
 
 // 스탬프는 maishift 공식 API 엔드포인트가 나올 때까지 등록하지 않는다(src/maishift/features.ts).
-const COMMANDS: Command[] = [profile, circle, bookmarklet, ratingimage, achievement, fortune, settings, gameOptions, newsSettings, search, status, songrec, random, areaMap, report, admin, goal, chart, ratingcalc, maishift, history, ...(PENDING_FEATURES.stamps ? [stamp] : []), photo, plate, playlist];
+const COMMANDS: Command[] = [profile, circle, bookmarklet, ratingimage, achievement, fortune, settings, gameOptions, newsSettings, search, status, songrec, random, areaMap, report, admin, goal, chart, ratingcalc, maishift, history, ...(PENDING_FEATURES.stamps ? [stamp] : []), photo, plate, playlist, help];
 const EPHEMERAL_REPLY = { flags: MessageFlags.Ephemeral } as const;
 
 // mai-notes 메타데이터 동기화. 운영자 조건이 "대량 통신 금지" 라서 manifest.json 한 개를
@@ -123,8 +126,11 @@ async function syncCommands(): Promise<void> {
   // Entry Point 는 봇이 처리하게 바꿔 올린다(채널에 "게임 초대" 메시지가 남지 않게, src/activity.ts ENTRY_POINT_APP_HANDLER).
   const globalCommands = (await rest.get(Routes.applicationCommands(CONFIG.clientId))) as Record<string, unknown>[];
   const keep = CONFIG.guildId ? [] : entryPointCommands(globalCommands);
-  await rest.put(route, { body: [...body, report.contextData.toJSON(), ...keep] });
+  const registered = (await rest.put(route, { body: [...body, report.contextData.toJSON(), ...keep] })) as { id: string; name: string; type?: number }[];
   setLiveCommandNames(new Map(body.map((b, k) => [b.name, COMMANDS[k].data.name])));
+  // /도움말·서버 입장 인사의 명령 멘션(</이름:ID>)에 쓴다. 슬래시 명령(type 1)만.
+  const idByName = new Map(registered.filter((r) => (r.type ?? 1) === 1).map((r) => [r.name, r.id]));
+  setLiveCommands(new Map(body.flatMap((b, k) => (idByName.has(b.name) ? [[COMMANDS[k].data.name, { id: idByName.get(b.name)!, name: b.name }] as const] : []))), CONFIG.guildId || null);
   // 길드 명령으로 올리면(개발 봇) 전역 Entry Point 를 덮어쓰지 않으므로 처리 방식만 고친다.
   if (CONFIG.guildId) {
     for (const c of globalCommands) {
@@ -226,6 +232,8 @@ client.once(Events.ClientReady, async (c) => {
   void runSimaiChartGC();
   setInterval(() => void runSimaiChartGC(), SIMAI_CHART_GC_INTERVAL_MS);
   startNewsPoller(c);
+  // 꺼져 있던 사이(배포 등) 들어온 서버에도 인사한다. 이미 인사한 서버는 건너뛴다.
+  welcomeMissedGuilds(c).catch((e) => console.error("[welcome] 시작 확인 실패:", e));
   updatePresence();
   setInterval(updatePresence, PRESENCE_INTERVAL_MS).unref();
   console.log("[maimai] 준비 완료");
@@ -247,6 +255,10 @@ function schedulePresenceUpdate(): void {
 onMessagesReloaded(updatePresence);
 client.on(Events.GuildCreate, schedulePresenceUpdate);
 client.on(Events.GuildDelete, schedulePresenceUpdate);
+// 서버에 새로 들어오면 인사하고 캐롤봇 공지 채널을 연결한다(src/bot/welcome.ts, 서버마다 한 번).
+client.on(Events.GuildCreate, (guild) => {
+  welcomeGuild(guild).catch((e) => console.error(`[welcome] guild=${guild.id}`, e));
+});
 
 
 // 업로드된 simai 채보는 링크를 아는 사람만 열 수 있는 임시 자료라 무한히 쌓아둘 이유가 없다.
@@ -424,6 +436,13 @@ client.on(Events.InteractionCreate, async (i) => {
     }
     return;
   }
+  // 서버 입장 인사의 "공지 채널 옮기기·끄기" → 채널 고르기(핸들러가 바로 응답한다)
+  if (i.isChannelSelectMenu()) {
+    if (i.customId === "welcome:pick") {
+      try { await handleWelcomeSelect(i); } catch (e) { console.error("[welcome-select]", e); }
+    }
+    return;
+  }
   // /사진관 사진 종류·이용자 선택(핸들러가 바로 defer 한다)
   if ((i.isStringSelectMenu() || i.isUserSelectMenu()) && i.customId.startsWith("photo:")) {
     try { await photo.handleComponent(i); } catch (e) { console.error("[photo-select]", e); }
@@ -445,6 +464,11 @@ client.on(Events.InteractionCreate, async (i) => {
   if (i.isButton()) {
     if (i.customId.startsWith("report:")) {
       try { await report.handleButton(i); } catch (e) { console.error("[report-btn]", e); }
+      return;
+    }
+    // 서버 입장 인사 버튼(공지 채널 옮기기·끄기, 캐롤봇 채널 만들기): 핸들러가 바로 응답하고 비공개로 답한다.
+    if (i.customId.startsWith("welcome:")) {
+      try { await handleWelcomeButton(i); } catch (e) { console.error("[welcome-btn]", e); }
       return;
     }
     // /보면 "디스코드에서 보기": 첫 응답이 Activity 띄우기여야 해서 대신 defer(guardSlowAck) 하기 전에 처리한다.

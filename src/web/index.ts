@@ -66,7 +66,9 @@ const isDev = !CONFIG.baseUrl;
 // 도메인 이전 공지: 구 도메인(Host가 baseUrl과 다름)으로 들어온 요청에만 경고 표시. 이전 완료 후 삭제할 것.
 const DOMAIN_MIGRATION_CUTOFF = "2026-10-01";
 const DISCORD_INVITE_BASE_URL = "https://discord.com/oauth2/authorize";
-const DISCORD_INVITE_PERMISSIONS = "2415938560";
+// 채널 보기·메시지 보내기·링크 첨부·역할 관리·명령어 사용 + 채널 관리·웹후크 관리(2.7.1, 서버에 들어올 때 캐롤봇 공지 채널을
+// 팔로우하고 전용 채널을 만드는 데 쓴다 — src/bot/welcome.ts). 개발자 포털의 "앱 추가" 기본 권한은 따로 맞춰야 한다.
+const DISCORD_INVITE_PERMISSIONS = "2952809488";
 const DISCORD_INVITE_INTEGRATION_TYPE = "0";
 const gunzipAsync = promisify(gunzip);
 const MAX_SYNC_BYTES = 20_000_000;

@@ -326,6 +326,35 @@ test("patch_notes 게시·미확인 조회·ack", async () => {
   } finally { try { await client.end(); } catch {} await pg.stop(); }
 });
 
+// 서버 입장 인사(src/bot/welcome.ts): 서버마다 한 번만 자리를 잡고(다시 들어와도 다시 인사하지 않게), 주어진 칸만 고친다.
+test("guild_welcomes: 서버마다 한 번, 칸별 수정", async () => {
+  const pg = await temporaryPostgres();
+  try {
+    const { PostgresStorage } = require("../dist/storage/postgres");
+    const db = new PostgresStorage(pg.url);
+    try {
+      await db.initialize();
+      const g = `g-${process.pid}-${Date.now()}`;
+      assert.equal(await db.getGuildWelcome(g), null);
+      assert.equal(await db.claimGuildWelcome(g), true);
+      assert.equal(await db.claimGuildWelcome(g), false, "다시 들어와도 자리를 다시 잡지 않는다");
+      const fresh = await db.getGuildWelcome(g);
+      assert.equal(fresh.channelId, "");
+      assert.ok(fresh.welcomedAt > 0);
+      await db.updateGuildWelcome(g, { channelId: "c1", messageId: "m1" });
+      await db.updateGuildWelcome(g, { followChannelId: "c1", followWebhookId: "w1", createdChannelId: undefined });
+      let row = await db.getGuildWelcome(g);
+      assert.deepEqual([row.channelId, row.messageId, row.followChannelId, row.followWebhookId, row.createdChannelId], ["c1", "m1", "c1", "w1", ""]);
+      await db.updateGuildWelcome(g, { followChannelId: "", followWebhookId: "", createdChannelId: "c2" });
+      row = await db.getGuildWelcome(g);
+      assert.deepEqual([row.messageId, row.followChannelId, row.followWebhookId, row.createdChannelId], ["m1", "", "", "c2"]);
+      await db.updateGuildWelcome("없는서버", { channelId: "x" });
+      assert.equal(await db.getGuildWelcome("없는서버"), null, "행이 없으면 만들지 않는다");
+      await db.pool.query("DELETE FROM guild_welcomes WHERE guild_id=$1", [g]);
+    } finally { await db.close(); }
+  } finally { await pg.stop(); }
+});
+
 // maishift 연동 해제: maishift 에서 받아 만든 데이터만 지운다(maishift 개발자 약관).
 // maishift 키는 같은 아이디를 연동한 사람이 남아 있으면 남기고, 캐롤봇 북마클릿으로 만든 성과는 지우지 않는다.
 test("unlinkMaishift: maishift 파생 데이터만, 공유 키는 마지막 연동자가 해제할 때", async () => {

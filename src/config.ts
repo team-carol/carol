@@ -10,6 +10,9 @@ export const CONFIG = require("../config.json") as {
   carolIssueBaseUrl?: string;
   carolSharedSecret?: string;
   carolIssueGuildId?: string;
+  /** 캐롤봇 공식 디스코드의 공지(Announcement) 채널 ID. 봇이 서버에 들어올 때 인사한 채널을 이 채널의 팔로워로 등록한다
+   *  (src/bot/welcome.ts). 비우면 인사만 하고 공지 연결·버튼은 없다. 배포 봇이 그 서버에 들어가 있어야 팔로우할 수 있다. */
+  carolAnnounceChannelId?: string;
   geminiApiKey?: string;
   geminiModel?: string;
   // mai-notes 채보 본문을 받아올지. 생략하면 켜짐(2026-10-25 운영자 허락). false 면 새 본문을 받지 않는다.

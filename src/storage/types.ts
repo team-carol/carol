@@ -18,6 +18,8 @@ export interface BotMessageRow { key:string; text:string; }
 export interface NameTranslationRow { kind:string; source:string; ko:string; imageUrl:string; }
 /** /운세 운세 문장 묶음(src/fortuneTexts.ts). lines 는 문장 목록 JSON 배열. */
 export interface FortuneTextRow { kind:string; lines:string; }
+/** 서버 입장 인사(src/bot/welcome.ts). 빈 문자열 = 모름·없음. */
+export interface GuildWelcomeRow { guildId:string; welcomedAt:number; channelId:string; messageId:string; followChannelId:string; followWebhookId:string; createdChannelId:string; }
 export interface FortuneCommentRow { title:string; kind:string; diff:string; body:string; updatedAt:number; }
 /** /운세 행운의 곡 성과(사람·날마다 하나). before/after 는 달성률(%), fc 는 새로 얻은 FC/AP 마크. */
 export interface FortuneClearRow { discordUserId:string; day:string; tier:string; title:string; kind:string; diff:string; before:number; after:number; fc:string; achievedAt:number; }
