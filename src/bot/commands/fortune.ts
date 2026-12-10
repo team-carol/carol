@@ -245,7 +245,7 @@ async function fortuneCard(x: CardInput): Promise<{ card: ContainerBuilder; file
 
 export const data = new SlashCommandBuilder()
   .setName("운세")
-  .setDescription("오늘의 운세와 행운의 곡");
+  .setDescription("오늘의 레이팅 구간별 운세를 확인합니다.");
 
 /**
  * "구간별 운세" 버튼을 달지. 2026-12-07 사용자가 "일단 지금은 빼자"고 해 꺼 두었다 — true 로 바꾸면 카드와 안내에 버튼이

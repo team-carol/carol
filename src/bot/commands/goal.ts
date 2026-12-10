@@ -74,8 +74,8 @@ const CRITERION_KEYS = Object.keys(CRITERION_CHOICES);
 
 export const data = new SlashCommandBuilder()
   .setName("목표")
-  .setDescription("레이팅·채보·집계 목표와 진행도 (추가·삭제 버튼)")
-  .addUserOption((opt) => opt.setName("user").setDescription("조회할 유저 (생략 시 본인)"));
+  .setDescription("목표를 수립하고 달성합니다.")
+  .addUserOption((opt) => opt.setName("유저").setDescription("조회할 유저"));
 
 /**
  * 곡명(별명 가능) → 곡. 정확히 같은 곡명이 있으면 그 곡, 아니면 곡명·별명에 들어 있는 곡이 하나뿐일 때 그 곡.
@@ -245,7 +245,7 @@ async function refreshList(i: ButtonInteraction | StringSelectMenuInteraction | 
 }
 
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
-  const target = interaction.options.getUser("user") ?? interaction.user;
+  const target = interaction.options.getUser("유저") ?? interaction.user;
   await interaction.deferReply();
   const displayName = interaction.guild?.members.cache.get(target.id)?.displayName ?? target.username;
   await interaction.editReply(await goalsView(target.id, displayName, 0));

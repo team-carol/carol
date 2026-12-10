@@ -14,10 +14,10 @@ import { notRegisteredNotice } from "../utils/notRegistered";
 // maishift 히스토리 내보내기 그림과 같은 정보(그래프·달성 기록·버전 주차)를 담는다.
 export const data = new SlashCommandBuilder()
   .setName("히스토리")
-  .setDescription("레이팅·플레이 횟수 히스토리 (maishift)")
-  .addUserOption((opt) => opt.setName("user").setDescription("조회할 유저 (생략 시 본인)").setRequired(false))
+  .setDescription("레이팅과 플레이 횟수 히스토리를 봅니다.")
+  .addUserOption((opt) => opt.setName("유저").setDescription("조회할 유저").setRequired(false))
   .addStringOption((opt) =>
-    opt.setName("기간").setDescription("보여 줄 기간 (기본: 전체)").setRequired(false)
+    opt.setName("기간").setDescription("보여 줄 기간").setRequired(false)
       .addChoices(
         { name: "전체", value: "all" },
         { name: "현재 버전", value: "version" },
@@ -36,7 +36,7 @@ const MAX_RATING = calcSongRating(101, 15.0, "AP+") * 50;
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
   const raw = interaction.options.getString("기간") ?? "all";
   const period: HistoryPeriod = (HISTORY_PERIODS as readonly string[]).includes(raw) ? (raw as HistoryPeriod) : "all";
-  await show(interaction, (interaction.options.getUser("user") ?? interaction.user).id, period);
+  await show(interaction, (interaction.options.getUser("유저") ?? interaction.user).id, period);
 }
 
 /** /히스토리 와 /사진관 버튼이 같이 쓴다. */

@@ -6,7 +6,7 @@ import { appVersion, buildVersion } from "../../version";
 
 export const data = new SlashCommandBuilder()
   .setName("상태")
-  .setDescription("봇 및 서버 상태 확인");
+  .setDescription("봇 상태를 확인합니다.");
 
 function displayVersion(): string {
   const build = buildVersion();

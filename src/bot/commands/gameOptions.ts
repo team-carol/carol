@@ -12,7 +12,7 @@ import { OPTION_PRESET_MAX } from "../../web/optionPreset";
 // /게임설정: 웹 게임 설정 페이지(/options) 링크 안내. 적용은 웹/북마클릿에서 한다(봇은 DX NET 세션이 없다).
 export const data = new SlashCommandBuilder()
   .setName("게임설정")
-  .setDescription("maimai 게임 옵션과 옵션 프리셋 페이지 안내");
+  .setDescription("게임 옵션을 프리셋으로 저장하고, maimai DX 넷에서 바로 적용할 수 있습니다.");
 
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
   const userId = interaction.user.id;

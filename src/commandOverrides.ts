@@ -8,6 +8,8 @@
  *   하위 명령 안의 옵션 이름은 바꾸지 않는다.
  * - 디스코드 명령 목록은 이름 순으로 보이므로 명령 순서는 정할 수 없다.
  * - 디스코드 규칙: 필수 옵션이 선택 옵션보다 앞에 와야 해서, 순서를 바꿔도 필수 옵션은 앞으로 모은다.
+ * - 영어·일본어 현지화(src/commandLocalizations.ts)는 덮어쓰지 않는다. 덮어쓰기는 한국어 기본값에만 입히고, 번역은 코드 값 그대로 올라간다.
+ *   디스코드는 현지화해도 상호작용에 기본 이름을 보내므로 keyForName·canonicalOptionNames 는 기본 이름만 다룬다.
  */
 import { getKvCache, saveKvCache } from "./storage";
 
@@ -21,8 +23,18 @@ export interface CommandOverride {
   /** 원래 옵션 이름 → 디스코드에 보일 이름. 순서·설명 덮어쓰기는 늘 원래 이름을 키로 쓴다. */
   optionNames?: Record<string, string>;
 }
-export interface OptionJson { name: string; description: string; type: number; required?: boolean; [k: string]: unknown }
-export interface CommandJson { name: string; description: string; options?: OptionJson[]; [k: string]: unknown }
+/** 언어 코드 → 값(영어·일본어 현지화, src/commandLocalizations.ts). 덮어쓰기는 이 값을 건드리지 않는다. */
+export type LocalizationMap = Partial<Record<string, string>>;
+export interface ChoiceJson { name: string; value: string | number; name_localizations?: LocalizationMap | null; [k: string]: unknown }
+export interface OptionJson {
+  name: string; description: string; type: number; required?: boolean;
+  name_localizations?: LocalizationMap | null; description_localizations?: LocalizationMap | null;
+  choices?: ChoiceJson[]; options?: OptionJson[]; [k: string]: unknown;
+}
+export interface CommandJson {
+  name: string; description: string; options?: OptionJson[];
+  name_localizations?: LocalizationMap | null; description_localizations?: LocalizationMap | null; [k: string]: unknown;
+}
 
 const KV_KEY = "command_overrides";
 let overrides: Record<string, CommandOverride> = {};
@@ -64,14 +76,26 @@ export async function syncCommandsNow(): Promise<boolean> {
   return true;
 }
 
-/** 디스코드에 올린 직후 부른다. 그때의 옵션 이름 덮어쓰기도 같이 기억한다(저장만 하고 아직 안 올린 이름으로 되돌리지 않게). */
+/**
+ * 디스코드에 올린 직후 부른다. 그때의 옵션 이름 덮어쓰기도 같이 기억한다(저장만 하고 아직 안 올린 이름으로 되돌리지 않게).
+ * 코드에 더는 없는 옵션의 덮어쓰기는 뺀다: 덮어쓴 이름을 코드 기본값으로 옮기면(예: user → 유저) 저장된 `user → 유저` 가 남는데,
+ * 그대로 두면 들어온 "유저" 를 없는 "user" 로 되돌려 명령이 값을 못 읽는다(디스코드에도 applyOverride 가 이미 안 입힌다).
+ */
 export function setLiveCommandNames(map: Map<string, string>): void {
   liveNames = map;
-  liveOptionNames = new Map(
-    Object.entries(overrides)
-      .filter(([, o]) => o.optionNames && Object.keys(o.optionNames).length)
-      .map(([key, o]) => [key, new Map(Object.entries(o.optionNames!).map(([orig, shown]) => [shown, orig]))]),
-  );
+  liveOptionNames = liveOptionNameMaps(overrides, definitions);
+}
+
+/** 덮어쓰기 → 명령 키별 (올린 옵션 이름 → 원래 이름). 정의가 있는 명령은 지금 있는 옵션의 덮어쓰기만 넣는다. */
+export function liveOptionNameMaps(ov: Record<string, CommandOverride>, defs: { key: string; json: CommandJson }[]): Map<string, Map<string, string>> {
+  const out = new Map<string, Map<string, string>>();
+  for (const [key, o] of Object.entries(ov)) {
+    const def = defs.find((d) => d.key === key);
+    const names = def ? new Set((def.json.options ?? []).map((x) => x.name)) : null;
+    const live = Object.entries(o.optionNames ?? {}).filter(([orig]) => !names || names.has(orig));
+    if (live.length) out.set(key, new Map(live.map(([orig, shown]) => [shown, orig])));
+  }
+  return out;
 }
 
 /** 명령 키 → (디스코드에 올라간 옵션 이름 → 원래 이름). 바꾼 옵션이 없으면 undefined. */
@@ -151,6 +175,12 @@ export function validateOverride(key: string, o: CommandOverride): string | null
   const finalNames = names.map((n) => o.optionNames?.[n] || n);
   const dup = finalNames.find((n, k) => finalNames.indexOf(n) !== k);
   if (dup) return `옵션 이름이 겹칩니다: ${dup}`;
+  // 디스코드 규칙: 현지화한 옵션 이름은 같은 명령의 다른 옵션 기본 이름과 달라야 한다(겹치면 등록 전체가 거절된다).
+  const opts = def.json.options ?? [];
+  for (const [k, n] of finalNames.entries()) {
+    const clash = opts.find((op, j) => j !== k && Object.values(op.name_localizations ?? {}).includes(n));
+    if (clash) return `다른 옵션(${clash.name})의 영어·일본어 이름과 겹칩니다: ${n}`;
+  }
   return null;
 }
 

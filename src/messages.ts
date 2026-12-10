@@ -153,14 +153,14 @@ export const MESSAGES = {
   // 묶음마다 아이콘 + 제목, 명령은 인용 막대 안에 "{command} - {description}" 한 줄씩({command} 는 누르면 입력창에 들어가는 멘션).
   // 설명은 명령어 설명 그대로(/관리 → 명령어에서 바꾼 값, 2026-12-10 사용자가 배포봇에서 모두 다듬어 두었다).
   "help.title": "## 👋 안녕하세요, 캐롤봇입니다!",
-  "help.intro": "디스코드에서 maimai DX의 프로필과 성과를 쉽게 공유할 수 있도록 도와줍니다.\n-# 서비스 버전 `{version}`",
+  "help.intro": "캐롤봇은 디스코드에서 maimai DX의 프로필과 성과를 쉽게 공유할 수 있도록 도와줍니다.\n-# 배포 버전 `v{version}`",
   "help.group.start": "### 🔰 시작하기",
   "help.group.records": "### 📊 기록 보기",
   "help.group.songs": "### 🎵 곡 고르기",
   "help.group.server": "### ⚙️ 서버와 그 밖",
   "help.row": "> {command} - {description}",
-  "help.invite": "캐롤봇 초대하기",
-  "help.footer": "-# 명령어를 누르면 바로 입력할 수 있어요 ✦ 기록 데이터 maishift 제공",
+  "help.invite": "서버에 캐롤봇 초대하기",
+  "help.footer": "-# 명령어를 누르면 바로 입력할 수 있어요\n-# 기록 데이터 maishift 제공",
 
   // ── 공통 (서버/권한) ────────────────────────────────────────────────────
   "common.guildOnly": "서버에서만 사용 가능합니다.",

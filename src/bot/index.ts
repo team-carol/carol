@@ -64,6 +64,7 @@ import { handleTrackButton } from "./utils/trackDetail";
 import { loadRankImages } from "../rankImages";
 import { loadCommandOverrides, getCommandOverride, applyOverride, setCommandDefinitions, setLiveCommandNames, keyForName, canonicalOptionNames, type CommandJson } from "../commandOverrides";
 import { setActivityAvailable, entryPointCommands, APPLICATION_FLAG_EMBEDDED, ENTRY_POINT_APP_HANDLER } from "../activity";
+import { localizeCommand, localizeMessageCommand } from "../commandLocalizations";
 
 type Command = { data: { toJSON(): object; name: string }; execute: (i: ChatInputCommandInteraction) => Promise<void>; autocomplete?: (i: AutocompleteInteraction) => Promise<void> };
 
@@ -107,9 +108,15 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 client.on(Events.Error, (error) => console.error("[discord] client error:", error));
 client.on(Events.ShardError, (error) => console.error("[discord] shard error:", error));
 
+/** 명령의 기본 정의: 코드 값(한국어) + 영어·일본어 현지화(src/commandLocalizations.ts). /관리 덮어쓰기는 이 위에 한국어 값만 바꾼다. */
+function commandJson(cmd: Command): CommandJson {
+  return localizeCommand(cmd.data.toJSON() as CommandJson);
+}
+
 /**
  * 슬래시 명령을 디스코드에 등록한다. /관리 → 명령어 탭에서 바꾼 이름·설명·옵션 순서를 입혀 올리고(src/commandOverrides.ts),
  * 올린 이름 → 명령 키 표를 라우팅에 쓴다. 관리 페이지의 "디스코드에 반영" 도 이 함수를 부른다.
+ * 영어·일본어 클라이언트에는 현지화한 이름이 보이지만, 디스코드는 상호작용에 기본 이름을 보내므로 라우팅은 그대로다.
  * 개발자 포털에서 Activity 를 켰는지도 여기서 본다(켜져 있으면 /보면 에 "디스코드에서 보기" 버튼, src/activity.ts).
  */
 async function syncCommands(): Promise<void> {
@@ -127,12 +134,12 @@ async function syncCommands(): Promise<void> {
   const route = CONFIG.guildId
     ? Routes.applicationGuildCommands(CONFIG.clientId, CONFIG.guildId)
     : Routes.applicationCommands(CONFIG.clientId);
-  const body = COMMANDS.map((cmd) => applyOverride(cmd.data.toJSON() as CommandJson, getCommandOverride(cmd.data.name)));
+  const body = COMMANDS.map((cmd) => applyOverride(commandJson(cmd), getCommandOverride(cmd.data.name)));
   // 전역 덮어쓰기는 모든 종류의 명령을 덮어쓴다. Activity 를 켜면 디스코드가 만드는 Entry Point(Launch) 명령을 같이 올린다(길드 명령은 Entry Point 가 없다).
   // Entry Point 는 봇이 처리하게 바꿔 올린다(채널에 "게임 초대" 메시지가 남지 않게, src/activity.ts ENTRY_POINT_APP_HANDLER).
   const globalCommands = (await rest.get(Routes.applicationCommands(CONFIG.clientId))) as Record<string, unknown>[];
   const keep = CONFIG.guildId ? [] : entryPointCommands(globalCommands);
-  const registered = (await rest.put(route, { body: [...body, report.contextData.toJSON(), ...keep] })) as { id: string; name: string; type?: number }[];
+  const registered = (await rest.put(route, { body: [...body, localizeMessageCommand(report.contextData.toJSON()), ...keep] })) as { id: string; name: string; type?: number }[];
   setLiveCommandNames(new Map(body.map((b, k) => [b.name, COMMANDS[k].data.name])));
   // /도움말·서버 입장 인사의 명령 멘션(</이름:ID>)에 쓴다. 슬래시 명령(type 1)만.
   const idByName = new Map(registered.filter((r) => (r.type ?? 1) === 1).map((r) => [r.name, r.id]));
@@ -175,7 +182,7 @@ client.once(Events.ClientReady, async (c) => {
   console.log(`[maimai] ${c.user.tag}`);
   try {
     await loadCommandOverrides();
-    setCommandDefinitions(COMMANDS.map((cmd) => ({ key: cmd.data.name, json: cmd.data.toJSON() as CommandJson })), syncCommands);
+    setCommandDefinitions(COMMANDS.map((cmd) => ({ key: cmd.data.name, json: commandJson(cmd) })), syncCommands);
     await syncCommands();
   } catch (e) {
     console.error("[maimai] 명령어 등록 실패:", e);
