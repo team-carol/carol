@@ -162,6 +162,7 @@ PostgreSQL 컨테이너, 봇 컨테이너(Node 22 빌드)를 함께 띄우고 �
 | 경로 | 설명 |
 |------|------|
 | `GET /invite` | Discord 봇 초대 링크로 302 리다이렉트 |
+| `POST /discord/events` | Discord 이벤트 웹후크(앱 공개 키로 서명 확인). 앱을 내 계정에 추가하면 시작 안내 DM |
 | `GET /api/stats` | 공개 통계 JSON (`userCount`, `serverCount`, `version`) — 랜딩 페이지용, CORS 허용 |
 | `GET /sync?code=...` | 북마클릿 설치 가이드 (PC/모바일) |
 | `POST /sync?code=...` | 북마클릿이 수집한 HTML을 받아 파싱·저장하는 실제 동기화 엔드포인트 |
@@ -201,6 +202,9 @@ PostgreSQL 컨테이너, 봇 컨테이너(Node 22 빌드)를 함께 띄우고 �
 | `/관리` | 관리 웹페이지 열기 — 곡 별명·이름 번역·봇 문구·명령어(이름·설명·옵션 순서)·채보 등록·패치노트 탭 (`aliasAdminGuildId` 서버 전용) |
 | `/상태` | 봇/서버 상태, 배포 버전 확인 |
 | `/문의` | 모달에 작성한 내용을 GitHub 이슈로 등록 (미리보기 후 생성) |
+| `/도움말` | 인사·서비스 버전과 명령어를 묶음별(🔰 시작하기·📊 기록 보기·🎵 곡 고르기·⚙️ 서버와 그 밖)로 "명령어 - 설명" 한 줄씩, 아래 초대 링크 버튼. 명령어를 누르면 입력창에 들어간다(본인에게만 보임) |
+
+> 봇을 서버에 새로 추가하면 시스템 채널(없으면 봇이 글을 쓸 수 있는 첫 텍스트 채널)에 "우리 처음 만나네요!" 인사와 사용 순서(maishift 에 기록 업로드 → `/마이시프트 연동` → `/프로필` `/레이팅표` `/성과` → `/도움말`)를 한 메시지로 올립니다(서버마다 한 번). 앱을 내 계정에 추가하면 같은 안내를 DM 으로 보냅니다(사람마다 한 번, Discord 이벤트 웹후크 설정 필요 — `docs/DEPLOY.md`).
 
 > 메시지 우클릭 → 앱 → **"이슈로 등록"** 컨텍스트 메뉴로도 제보할 수 있습니다. `/문의`·"이슈로 등록"은 `carolIssueBaseUrl`/`carolSharedSecret`이 설정된 경우에만 동작합니다.
 
@@ -221,7 +225,7 @@ PostgreSQL 컨테이너, 봇 컨테이너(Node 22 빌드)를 함께 띄우고 �
 
 ## 봇 초대
 
-배포된 `baseUrl` 기준으로 `https://your-domain.example/invite`에 접속하면 Discord 초대 링크로 이동합니다. 기본 초대 링크는 `clientId`에서 생성되며, 자동 역할 기능에 필요한 권한값 `2415938560`을 포함합니다. 권한을 직접 조정하려면 Discord Developer Portal에서 만든 OAuth2 URL을 `discordInviteUrl`에 넣으세요.
+배포된 `baseUrl` 기준으로 `https://your-domain.example/invite`에 접속하면 Discord 초대 링크로 이동합니다. 기본 초대 링크는 `clientId`에서 생성되며, 자동 역할 기능에 필요한 권한값 `2415938560`을 포함합니다. 권한을 직접 조정하려면 Discord Developer Portal에서 만든 OAuth2 URL을 `discordInviteUrl`에 넣으세요. 봇 프로필의 "앱 추가" 버튼은 이 링크가 아니라 Developer Portal → Installation 의 Default Install Settings(길드 설치 scope `bot`·`applications.commands`, 같은 권한)를 따르므로 그쪽도 맞춰 둡니다.
 
 ## 개발 문서
 

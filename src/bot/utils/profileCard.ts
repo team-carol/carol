@@ -14,7 +14,7 @@ import { musicKindIcons, KIND_ICON_RATIO } from "./dxnetAssets";
 import { alignLeftMargin } from "./textMetrics";
 import type { RatingPoint, PlayCountPoint } from "../../ratingHistory";
 import { lineChart, lineSwatch, dashedSwatch, CHART_W } from "./historyChart";
-import { hasCarolSync, extrasSyncedAt } from "./syncExtras";
+import { showsRecentPlays, extrasSyncedAt } from "./syncExtras";
 import { msg, cardTextSignature } from "../../messages";
 import { formatTopPercent, type RatingRank } from "../../maishift/stats";
 
@@ -239,8 +239,8 @@ export async function renderProfileCard(
   const memo = profileCardCache.get(cacheKey);
   if (memo) return memo;
 
-  const synced = hasCarolSync(profile);
-  const recent = synced ? parseList(profile.recentJson).slice(0, RECENT_COUNT) : [];
+  const showRecent = showsRecentPlays(profile);
+  const recent = showRecent ? parseList(profile.recentJson).slice(0, RECENT_COUNT) : [];
   const clears = parseList(profile.clearJson);
   const breakdown = ratingBreakdown(profile);
   const [avatarUrl, courseUrl, gradeUrl, jackets, kindIcons] = await Promise.all([
@@ -313,7 +313,8 @@ export async function renderProfileCard(
     ...(history ? [ratingChartPanel(history.points, history.days, history.updates, profile.rating || 0)] : []),
     ...(history?.plays && history.plays.length > 1 ? [playCountPanel(history.plays, history.days, history.updates)] : []),
     // 최근 플레이는 캐롤봇 추가 북마클릿 데이터라, 그 북마클릿을 실행한 사용자에게만 보인다.
-    ...(synced ? [panel(msg("profileCard.recentTitle"), msg("profileCard.recentMeta", { count: recent.length }), recent.length
+    // 북마클릿 없이 maishift 만 갱신했으면 목록이 예전 것이라 뺀다(showsRecentPlays).
+    ...(showRecent ? [panel(msg("profileCard.recentTitle"), msg("profileCard.recentMeta", { count: recent.length }), recent.length
       ? recent.map((r, i) => recentRow(r, profile, jackets[i], translate, kindIcons))
       : [el("span", { color: MUTED, fontSize: 12, padding: "12px 0" }, msg("profileCard.recentEmpty"))])] : []),
     // 푸터

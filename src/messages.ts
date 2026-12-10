@@ -140,6 +140,28 @@ export const MESSAGES = {
   "newsSettings.badChannel": "봇이 글을 쓸 수 있는 텍스트 채널을 지정해주세요.",
   "newsSettings.hint": "채널을 지정하면 켜지고, `해제` 옵션으로 끕니다. 새 공지만 올라가며 과거 공지는 올리지 않습니다.",
 
+  // ── 처음 추가했을 때 인사·시작 안내 (src/bot/welcome.ts) ───────────────
+  // 서버에 추가하면 그 서버 채널에, 앱을 내 계정에 추가하면 DM 으로 같은 안내를 보낸다. 문구는 2026-12-10 사용자가 정했다.
+  // {link}·{profile}·{rating}·{achievement}·{help}·{bookmarklet} 은 누르면 입력창에 들어가는 명령 멘션.
+  "welcome.title": "## 우리 처음 만나네요!",
+  "welcome.body": "> 캐롤봇은 디스코드에서 maimai DX의 프로필과 성과를 쉽게 공유할 수 있도록 도와줍니다.",
+  "welcome.stepsTitle": "### 어떻게 사용하나요?",
+  "welcome.steps": "1. 먼저 maishift에 maimai DX 기록을 업로드해 주세요!\n2. {link} 명령어로 캐롤봇과 maishift를 연동할 수 있어요.\n3. {profile} {rating} {achievement} 등 다양한 명령어를 사용해 보세요!\n4. 더 많은 명령어는 {help}을 통해 확인하실 수 있습니다.",
+  "welcome.extra": "-# 더 많은 기능을 사용하고 싶으시다면 {bookmarklet} 명령어를 확인해 보세요!",
+
+  // ── /도움말 (src/bot/commands/help.ts) ──────────────────────────────────
+  // 묶음마다 아이콘 + 제목, 명령은 인용 막대 안에 "{command} - {description}" 한 줄씩({command} 는 누르면 입력창에 들어가는 멘션).
+  // 설명은 명령어 설명 그대로(/관리 → 명령어에서 바꾼 값, 2026-12-10 사용자가 배포봇에서 모두 다듬어 두었다).
+  "help.title": "## 👋 안녕하세요, 캐롤봇입니다!",
+  "help.intro": "디스코드에서 maimai DX의 프로필과 성과를 쉽게 공유할 수 있도록 도와줍니다.\n-# 서비스 버전 `{version}`",
+  "help.group.start": "### 🔰 시작하기",
+  "help.group.records": "### 📊 기록 보기",
+  "help.group.songs": "### 🎵 곡 고르기",
+  "help.group.server": "### ⚙️ 서버와 그 밖",
+  "help.row": "> {command} - {description}",
+  "help.invite": "캐롤봇 초대하기",
+  "help.footer": "-# 명령어를 누르면 바로 입력할 수 있어요 ✦ 기록 데이터 maishift 제공",
+
   // ── 공통 (서버/권한) ────────────────────────────────────────────────────
   "common.guildOnly": "서버에서만 사용 가능합니다.",
   "common.guildAdminOnly": "서버 관리자만 사용 가능합니다.",
@@ -576,6 +598,7 @@ export const MESSAGES = {
   "button.needProfile": "먼저 `/마이시프트 연동`으로 maishift 계정을 연동해 주세요.",
   "button.profileNotFound": "프로필을 찾을 수 없습니다.",
   "button.songNotFound": "곡을 찾을 수 없습니다.",
+  "button.recentStale": "최근 플레이 목록은 캐롤봇 추가 북마클릿을 실행할 때 받아 옵니다. 마지막 실행 뒤에 maishift만 갱신되어 지금 목록은 예전 것이라 보여 드리지 않습니다. maimai DX NET에서 추가 북마클릿을 다시 실행하면 보입니다.",
   "button.mapNotFound": "지방 진행도를 찾을 수 없습니다.",
   "button.shareFooter": "{name}의 플레이  ✦  공유: {sharer}",
   "button.mapShareFooter": "{name}의 지방 진행도  ✦  공유: {sharer}",

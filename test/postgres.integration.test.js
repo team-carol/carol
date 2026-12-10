@@ -326,6 +326,43 @@ test("patch_notes 게시·미확인 조회·ack", async () => {
   } finally { try { await client.end(); } catch {} await pg.stop(); }
 });
 
+// 처음 추가했을 때 인사(src/bot/welcome.ts): 서버·사람마다 한 번만 자리를 잡는다(다시 추가해도 다시 보내지 않게).
+test("guild_welcomes·user_welcomes: 서버·사람마다 한 번", async () => {
+  const pg = await temporaryPostgres();
+  try {
+    const { PostgresStorage } = require("../dist/storage/postgres");
+    const db = new PostgresStorage(pg.url);
+    try {
+      await db.initialize();
+      const g = `g-${process.pid}-${Date.now()}`;
+      assert.equal(await db.getGuildWelcome(g), null);
+      assert.equal(await db.claimGuildWelcome(g), true);
+      assert.equal(await db.claimGuildWelcome(g), false, "다시 들어와도 자리를 다시 잡지 않는다");
+      const fresh = await db.getGuildWelcome(g);
+      assert.equal(fresh.channelId, "");
+      assert.ok(fresh.welcomedAt > 0);
+      await db.updateGuildWelcome(g, { channelId: "c1", messageId: "m1" });
+      const row = await db.getGuildWelcome(g);
+      assert.deepEqual([row.channelId, row.messageId], ["c1", "m1"]);
+      await db.updateGuildWelcome("없는서버", { channelId: "x", messageId: "y" });
+      assert.equal(await db.getGuildWelcome("없는서버"), null, "행이 없으면 만들지 않는다");
+      // 공지 연결용 칸은 39 에서 지웠다
+      const cols = (await db.pool.query("SELECT column_name FROM information_schema.columns WHERE table_name='guild_welcomes'")).rows.map((r) => r.column_name).sort();
+      assert.deepEqual(cols, ["channel_id", "guild_id", "message_id", "welcomed_at"]);
+
+      const u = `u-${process.pid}-${Date.now()}`;
+      assert.equal(await db.getUserWelcome(u), null);
+      assert.equal(await db.claimUserWelcome(u), true);
+      assert.equal(await db.claimUserWelcome(u), false, "앱을 다시 추가해도 DM 을 다시 보내지 않는다");
+      assert.equal((await db.getUserWelcome(u)).dmSent, false);
+      await db.markUserWelcomeSent(u);
+      assert.equal((await db.getUserWelcome(u)).dmSent, true);
+      await db.pool.query("DELETE FROM guild_welcomes WHERE guild_id=$1", [g]);
+      await db.pool.query("DELETE FROM user_welcomes WHERE discord_user_id=$1", [u]);
+    } finally { await db.close(); }
+  } finally { await pg.stop(); }
+});
+
 // maishift 연동 해제: maishift 에서 받아 만든 데이터만 지운다(maishift 개발자 약관).
 // maishift 키는 같은 아이디를 연동한 사람이 남아 있으면 남기고, 캐롤봇 북마클릿으로 만든 성과는 지우지 않는다.
 test("unlinkMaishift: maishift 파생 데이터만, 공유 키는 마지막 연동자가 해제할 때", async () => {
