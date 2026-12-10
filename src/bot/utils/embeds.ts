@@ -23,7 +23,7 @@ import {
 } from "../../storage";
 import { getMaimaiBaseUrl } from "../../scraper";
 import type { CachedProfile } from "../../storage/types";
-import { hasCarolSync, extrasSyncedAt } from "./syncExtras";
+import { hasCarolSync, showsRecentPlays, extrasSyncedAt } from "./syncExtras";
 import {
   getConstant,
   getJacketFile,
@@ -1070,7 +1070,8 @@ export async function buildProfileReply(
     .setLabel(msg("profileButton.map"))
     .setStyle(ButtonStyle.Secondary);
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    ...(synced ? [recentBtn, topBtn, mapBtn] : [topBtn]),
+    // 최근 플레이 버튼은 북마클릿 없이 maishift 만 갱신했으면 뺀다(목록이 예전 것이라). 지방 버튼은 그대로.
+    ...(showsRecentPlays(cached) ? [recentBtn] : []), topBtn, ...(synced ? [mapBtn] : []),
   );
   if (format === "image") {
     const [avatarBuf, translate] = await Promise.all([loadAvatar(userId, cached), getTranslateTitles(viewerId ?? userId)]);

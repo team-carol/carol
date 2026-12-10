@@ -21,6 +21,7 @@ import { mainotesSource } from "../mainotes/source";
 import { registerChartSource } from "../simai/source";
 import { loadAppEmojis } from "./utils/emoji";
 import { loadMessages, msg, onMessagesReloaded } from "../messages";
+import { showsRecentPlays } from "./utils/syncExtras";
 import { withTarget } from "./utils/targetLine";
 import { color as BRAND, toInt } from "@team-carol/design-system";
 import { appVersion } from "../version";
@@ -529,6 +530,8 @@ client.on(Events.InteractionCreate, async (i) => {
         if (!stored?.friendCode) { await (i as ButtonInteraction).reply({ content: msg("button.needProfile"), ...EPHEMERAL_REPLY }); return; }
         const cached = await getCachedProfile(stored.friendCode);
         if (!cached) { await (i as ButtonInteraction).reply({ content: msg("button.needProfile"), ...EPHEMERAL_REPLY }); return; }
+        // 예전에 올린 프로필의 버튼이라도, 그 뒤 북마클릿 없이 maishift 만 갱신했으면 목록이 예전 것이라 보여 주지 않는다.
+        if (!showsRecentPlays(cached)) { await (i as ButtonInteraction).reply({ content: msg("button.recentStale"), ...EPHEMERAL_REPLY }); return; }
         const result = await recentEmbeds(cached, userId, gameIdx);
         if (i.customId.startsWith("recent:")) {
           await (i as ButtonInteraction).reply({ ...result, ...EPHEMERAL_REPLY });
@@ -550,6 +553,7 @@ client.on(Events.InteractionCreate, async (i) => {
         if (!stored?.friendCode) { await (i as ButtonInteraction).reply({ content: msg("button.profileNotFound"), ...EPHEMERAL_REPLY }); return; }
         const cached = await getCachedProfile(stored.friendCode);
         if (!cached) { await (i as ButtonInteraction).reply({ content: msg("button.profileNotFound"), ...EPHEMERAL_REPLY }); return; }
+        if (!showsRecentPlays(cached)) { await (i as ButtonInteraction).reply({ content: msg("button.recentStale"), ...EPHEMERAL_REPLY }); return; }
         const result = await recentEmbeds(cached, targetUserId, gameIdx);
         const emb = result.embeds[songIdx];
         if (!emb) { await (i as ButtonInteraction).reply({ content: msg("button.songNotFound"), ...EPHEMERAL_REPLY }); return; }

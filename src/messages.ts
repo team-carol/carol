@@ -626,6 +626,7 @@ export const MESSAGES = {
   "button.needProfile": "먼저 `/마이시프트 연동`으로 maishift 계정을 연동해 주세요.",
   "button.profileNotFound": "프로필을 찾을 수 없습니다.",
   "button.songNotFound": "곡을 찾을 수 없습니다.",
+  "button.recentStale": "최근 플레이 목록은 캐롤봇 추가 북마클릿을 실행할 때 받아 옵니다. 마지막 실행 뒤에 maishift만 갱신되어 지금 목록은 예전 것이라 보여 드리지 않습니다. maimai DX NET에서 추가 북마클릿을 다시 실행하면 보입니다.",
   "button.mapNotFound": "지방 진행도를 찾을 수 없습니다.",
   "button.shareFooter": "{name}의 플레이  ✦  공유: {sharer}",
   "button.mapShareFooter": "{name}의 지방 진행도  ✦  공유: {sharer}",
