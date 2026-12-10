@@ -21,6 +21,7 @@ import { mainotesSource } from "../mainotes/source";
 import { registerChartSource } from "../simai/source";
 import { loadAppEmojis } from "./utils/emoji";
 import { loadMessages, msg, onMessagesReloaded } from "../messages";
+import { showsRecentPlays } from "./utils/syncExtras";
 import { withTarget } from "./utils/targetLine";
 import { color as BRAND, toInt } from "@team-carol/design-system";
 import { appVersion } from "../version";
@@ -53,6 +54,10 @@ import { PENDING_FEATURES } from "../maishift/features";
 import * as photo        from "./commands/photo";
 import * as plate        from "./commands/plate";
 import * as playlist     from "./commands/playlist";
+import * as help         from "./commands/help";
+import { welcomeGuild, welcomeMissedGuilds, welcomeUser, type AuthorizedEvent } from "./welcome";
+import { setDiscordEventHandler } from "../web/discordEvents";
+import { setLiveCommands } from "./utils/commandMention";
 import { initMaishift } from "../maishift";
 import { guardSlowAck } from "./utils/slowAck";
 import { handleTrackButton } from "./utils/trackDetail";
@@ -63,7 +68,7 @@ import { setActivityAvailable, entryPointCommands, APPLICATION_FLAG_EMBEDDED, EN
 type Command = { data: { toJSON(): object; name: string }; execute: (i: ChatInputCommandInteraction) => Promise<void>; autocomplete?: (i: AutocompleteInteraction) => Promise<void> };
 
 // 스탬프는 maishift 공식 API 엔드포인트가 나올 때까지 등록하지 않는다(src/maishift/features.ts).
-const COMMANDS: Command[] = [profile, circle, bookmarklet, ratingimage, achievement, fortune, settings, gameOptions, newsSettings, search, status, songrec, random, areaMap, report, admin, goal, chart, ratingcalc, maishift, history, ...(PENDING_FEATURES.stamps ? [stamp] : []), photo, plate, playlist];
+const COMMANDS: Command[] = [profile, circle, bookmarklet, ratingimage, achievement, fortune, settings, gameOptions, newsSettings, search, status, songrec, random, areaMap, report, admin, goal, chart, ratingcalc, maishift, history, ...(PENDING_FEATURES.stamps ? [stamp] : []), photo, plate, playlist, help];
 const EPHEMERAL_REPLY = { flags: MessageFlags.Ephemeral } as const;
 
 // mai-notes 메타데이터 동기화. 운영자 조건이 "대량 통신 금지" 라서 manifest.json 한 개를
@@ -110,8 +115,12 @@ client.on(Events.ShardError, (error) => console.error("[discord] shard error:", 
 async function syncCommands(): Promise<void> {
   const rest = new REST({ version: "10" }).setToken(CONFIG.token);
   try {
-    const app = (await rest.get(Routes.currentApplication())) as { flags?: number };
+    const app = (await rest.get(Routes.currentApplication())) as { flags?: number; verify_key?: string };
     setActivityAvailable(((app.flags ?? 0) & APPLICATION_FLAG_EMBEDDED) !== 0);
+    // 디스코드 이벤트 웹후크(/discord/events): 앱을 내 계정에 추가하면 시작 안내 DM(src/bot/welcome.ts). 서명은 앱 공개 키로 확인한다.
+    setDiscordEventHandler(app.verify_key ?? "", (data) => {
+      welcomeUser(client, data as AuthorizedEvent).catch((e) => console.error("[welcome] 앱 추가 DM", e));
+    });
   } catch (e) {
     console.warn("[activity] 애플리케이션 정보 조회 실패:", (e as Error).message);
   }
@@ -123,8 +132,11 @@ async function syncCommands(): Promise<void> {
   // Entry Point 는 봇이 처리하게 바꿔 올린다(채널에 "게임 초대" 메시지가 남지 않게, src/activity.ts ENTRY_POINT_APP_HANDLER).
   const globalCommands = (await rest.get(Routes.applicationCommands(CONFIG.clientId))) as Record<string, unknown>[];
   const keep = CONFIG.guildId ? [] : entryPointCommands(globalCommands);
-  await rest.put(route, { body: [...body, report.contextData.toJSON(), ...keep] });
+  const registered = (await rest.put(route, { body: [...body, report.contextData.toJSON(), ...keep] })) as { id: string; name: string; type?: number }[];
   setLiveCommandNames(new Map(body.map((b, k) => [b.name, COMMANDS[k].data.name])));
+  // /도움말·서버 입장 인사의 명령 멘션(</이름:ID>)에 쓴다. 슬래시 명령(type 1)만.
+  const idByName = new Map(registered.filter((r) => (r.type ?? 1) === 1).map((r) => [r.name, r.id]));
+  setLiveCommands(new Map(body.flatMap((b, k) => (idByName.has(b.name) ? [[COMMANDS[k].data.name, { id: idByName.get(b.name)!, name: b.name }] as const] : []))), CONFIG.guildId || null);
   // 길드 명령으로 올리면(개발 봇) 전역 Entry Point 를 덮어쓰지 않으므로 처리 방식만 고친다.
   if (CONFIG.guildId) {
     for (const c of globalCommands) {
@@ -226,6 +238,8 @@ client.once(Events.ClientReady, async (c) => {
   void runSimaiChartGC();
   setInterval(() => void runSimaiChartGC(), SIMAI_CHART_GC_INTERVAL_MS);
   startNewsPoller(c);
+  // 꺼져 있던 사이(배포 등) 들어온 서버에도 인사한다. 이미 인사한 서버는 건너뛴다.
+  welcomeMissedGuilds(c).catch((e) => console.error("[welcome] 시작 확인 실패:", e));
   updatePresence();
   setInterval(updatePresence, PRESENCE_INTERVAL_MS).unref();
   console.log("[maimai] 준비 완료");
@@ -247,6 +261,10 @@ function schedulePresenceUpdate(): void {
 onMessagesReloaded(updatePresence);
 client.on(Events.GuildCreate, schedulePresenceUpdate);
 client.on(Events.GuildDelete, schedulePresenceUpdate);
+// 서버에 새로 들어오면 인사와 시작 안내를 올린다(src/bot/welcome.ts, 서버마다 한 번).
+client.on(Events.GuildCreate, (guild) => {
+  welcomeGuild(guild).catch((e) => console.error(`[welcome] guild=${guild.id}`, e));
+});
 
 
 // 업로드된 simai 채보는 링크를 아는 사람만 열 수 있는 임시 자료라 무한히 쌓아둘 이유가 없다.
@@ -505,6 +523,8 @@ client.on(Events.InteractionCreate, async (i) => {
         if (!stored?.friendCode) { await (i as ButtonInteraction).reply({ content: msg("button.needProfile"), ...EPHEMERAL_REPLY }); return; }
         const cached = await getCachedProfile(stored.friendCode);
         if (!cached) { await (i as ButtonInteraction).reply({ content: msg("button.needProfile"), ...EPHEMERAL_REPLY }); return; }
+        // 예전에 올린 프로필의 버튼이라도, 그 뒤 북마클릿 없이 maishift 만 갱신했으면 목록이 예전 것이라 보여 주지 않는다.
+        if (!showsRecentPlays(cached)) { await (i as ButtonInteraction).reply({ content: msg("button.recentStale"), ...EPHEMERAL_REPLY }); return; }
         const result = await recentEmbeds(cached, userId, gameIdx);
         if (i.customId.startsWith("recent:")) {
           await (i as ButtonInteraction).reply({ ...result, ...EPHEMERAL_REPLY });
@@ -526,6 +546,7 @@ client.on(Events.InteractionCreate, async (i) => {
         if (!stored?.friendCode) { await (i as ButtonInteraction).reply({ content: msg("button.profileNotFound"), ...EPHEMERAL_REPLY }); return; }
         const cached = await getCachedProfile(stored.friendCode);
         if (!cached) { await (i as ButtonInteraction).reply({ content: msg("button.profileNotFound"), ...EPHEMERAL_REPLY }); return; }
+        if (!showsRecentPlays(cached)) { await (i as ButtonInteraction).reply({ content: msg("button.recentStale"), ...EPHEMERAL_REPLY }); return; }
         const result = await recentEmbeds(cached, targetUserId, gameIdx);
         const emb = result.embeds[songIdx];
         if (!emb) { await (i as ButtonInteraction).reply({ content: msg("button.songNotFound"), ...EPHEMERAL_REPLY }); return; }

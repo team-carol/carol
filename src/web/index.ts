@@ -61,6 +61,7 @@ import {
 import { fortuneOfDay } from "../fortuneDaily";
 import { fortuneChartKey, tierName, fortuneDay, fortuneDateText, type FortuneChart } from "../fortune";
 import { CONFIG, PORT } from "../config";
+import { handleDiscordEventRequest } from "./discordEvents";
 
 const isDev = !CONFIG.baseUrl;
 // 도메인 이전 공지: 구 도메인(Host가 baseUrl과 다름)으로 들어온 요청에만 경고 표시. 이전 완료 후 삭제할 것.
@@ -183,6 +184,9 @@ export function startWebServer(port: number): void {
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type, Content-Encoding");
     if (req.method === "OPTIONS") { res.writeHead(204); res.end(); return; }
+
+    // 디스코드 이벤트 웹후크(앱을 내 계정에 추가 → 시작 안내 DM). 서명 확인·처리는 discordEvents.ts.
+    if (req.method === "POST" && url.pathname === "/discord/events") { await handleDiscordEventRequest(req, res); return; }
 
     if (req.method === "GET" && url.pathname === "/invite") {
       const targetUrl = discordInviteUrl();

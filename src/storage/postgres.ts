@@ -251,6 +251,13 @@ CREATE INDEX IF NOT EXISTS idx_user_goals_owner ON user_goals(discord_user_id, c
   ALTER TABLE mainotes_sync ADD COLUMN IF NOT EXISTS format integer NOT NULL DEFAULT 0;`,],
   // /운세 운세 문장(/관리 → 운세 문장, src/fortuneTexts.ts). 묶음(kind)마다 문장 목록 JSON 배열 하나. 행이 없으면 기본 문장을 쓴다.
   [37, `CREATE TABLE IF NOT EXISTS fortune_texts (kind text PRIMARY KEY, lines text NOT NULL, updated_at bigint NOT NULL DEFAULT 0);`],
+  // 서버 입장 인사(src/bot/welcome.ts). 서버마다 한 행 — 행이 있으면 다시 들어와도 인사하지 않는다. 봇이 나가도 지우지 않는다.
+  // follow_*·created_channel_id 는 처음 만든 캐롤봇 공지 연결용이었는데 배포 전에 뺐다(39 에서 지움). 개발 DB 에 이미 적용돼 있어 38 은 그대로 둔다.
+  [38, `CREATE TABLE IF NOT EXISTS guild_welcomes (guild_id text PRIMARY KEY, welcomed_at bigint NOT NULL, channel_id text NOT NULL DEFAULT '', message_id text NOT NULL DEFAULT '', follow_channel_id text NOT NULL DEFAULT '', follow_webhook_id text NOT NULL DEFAULT '', created_channel_id text NOT NULL DEFAULT '');`],
+  // 앱을 내 계정에 추가한 사람에게 보내는 시작 안내 DM(src/bot/welcome.ts welcomeUser). 사람마다 한 행 — 행이 있으면 다시 보내지 않는다.
+  // dm_sent 는 DM 이 실제로 갔는지(막혔으면 0).
+  [39, `ALTER TABLE guild_welcomes DROP COLUMN IF EXISTS follow_channel_id, DROP COLUMN IF EXISTS follow_webhook_id, DROP COLUMN IF EXISTS created_channel_id;
+  CREATE TABLE IF NOT EXISTS user_welcomes (discord_user_id text PRIMARY KEY, welcomed_at bigint NOT NULL, dm_sent integer NOT NULL DEFAULT 0);`],
 ];
 
 export interface MainotesSongRow { id:string; title:string; artist:string; bpm:string; genre:string; version:string; type:string }
@@ -667,6 +674,12 @@ SELECT u.chart_key AS "chartKey",u.achievement_val AS "achievementVal",u.fc,u.sy
   /** 봇이 본 이름을 번역 대기로 쌓는다(이미 있으면 그대로). ko 를 주면 처음 넣을 때의 기본 번역(mai-notes 태그). */ async noteNames(kind:string,items:{source:string;imageUrl:string;ko?:string}[]){for(const b of batches(items,500)){const v:unknown[]=[];const ph=b.map((x,i)=>{v.push(kind,x.source,x.imageUrl,x.ko??"");return `($${i*4+1},$${i*4+2},$${i*4+3},$${i*4+4})`;});await this.q(`INSERT INTO name_translations(kind,source,image_url,ko) VALUES ${ph.join(",")} ON CONFLICT(kind,source) DO NOTHING`,v);}}
   async setNameTranslation(kind:string,source:string,ko:string){const r=await this.pool.query("UPDATE name_translations SET ko=$3,updated_at=$4 WHERE kind=$1 AND source=$2",[kind,source,ko,Date.now()]);return (r.rowCount??0)>0;}
   /** 이미 저장된 지방 진행도에서 지방 이름을 모은다(이름 번역 기능 이전에 동기화한 사용자 몫). */ async listStoredAreas(){const r=await this.q<any>("SELECT DISTINCT a->>'name' AS name,a->>'imageUrl' AS \"imageUrl\" FROM profiles p, LATERAL jsonb_array_elements(p.map_json::jsonb) a WHERE p.map_json LIKE '[%' AND jsonb_typeof(p.map_json::jsonb)='array'");return r.filter((x:any)=>typeof x.name==="string"&&x.name).map((x:any)=>({name:x.name as string,imageUrl:(x.imageUrl as string)||""}));}
+  /** 서버 입장 인사 자리를 잡는다. 이미 행이 있으면(예전에 인사한 서버) false. */ async claimGuildWelcome(guildId:string){const r=await this.q("INSERT INTO guild_welcomes(guild_id,welcomed_at) VALUES($1,$2) ON CONFLICT(guild_id) DO NOTHING RETURNING guild_id",[guildId,Date.now()]);return r.length>0;}
+  async getGuildWelcome(guildId:string){const r=await this.q<any>(`SELECT guild_id AS "guildId",welcomed_at AS "welcomedAt",channel_id AS "channelId",message_id AS "messageId" FROM guild_welcomes WHERE guild_id=$1`,[guildId]);return r[0]?{...r[0],welcomedAt:Number(r[0].welcomedAt)} as Db.GuildWelcomeRow:null;}
+  /** 인사를 올린 채널·메시지를 적는다(행이 없으면 아무것도 안 함). */ async updateGuildWelcome(guildId:string,at:{channelId:string;messageId:string}){await this.q("UPDATE guild_welcomes SET channel_id=$2,message_id=$3 WHERE guild_id=$1",[guildId,at.channelId,at.messageId]);}
+  /** 앱 추가 DM 자리를 잡는다. 이미 행이 있으면(예전에 보낸 사람) false. */ async claimUserWelcome(userId:string){const r=await this.q("INSERT INTO user_welcomes(discord_user_id,welcomed_at) VALUES($1,$2) ON CONFLICT(discord_user_id) DO NOTHING RETURNING discord_user_id",[userId,Date.now()]);return r.length>0;}
+  async markUserWelcomeSent(userId:string){await this.q("UPDATE user_welcomes SET dm_sent=1 WHERE discord_user_id=$1",[userId]);}
+  async getUserWelcome(userId:string){const r=await this.q<any>("SELECT welcomed_at,dm_sent FROM user_welcomes WHERE discord_user_id=$1",[userId]);return r[0]?{welcomedAt:Number(r[0].welcomed_at),dmSent:Number(r[0].dm_sent)===1}:null;}
   async listFortuneTexts(){return this.q<Db.FortuneTextRow>("SELECT kind,lines FROM fortune_texts ORDER BY kind");}
   /** lines(JSON 배열)가 null 이면 지운다(기본 문장으로 돌아간다). */ async setFortuneTexts(kind:string,lines:string|null){if(lines===null){await this.pool.query("DELETE FROM fortune_texts WHERE kind=$1",[kind]);return;}await this.pool.query("INSERT INTO fortune_texts(kind,lines,updated_at) VALUES($1,$2,$3) ON CONFLICT(kind) DO UPDATE SET lines=EXCLUDED.lines, updated_at=EXCLUDED.updated_at",[kind,lines,Date.now()]);}
   async getFortuneComment(title:string,kind:string,diff:string){const r=await this.q<{body:string}>("SELECT body FROM fortune_comments WHERE title=$1 AND kind=$2 AND diff=$3",[title,kind,diff]);return r[0]?.body||null;}
