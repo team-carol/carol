@@ -14,14 +14,14 @@ import { notRegisteredNotice, maishiftErrorText } from "../utils/notRegistered";
 
 export const data = new SlashCommandBuilder()
   .setName("레이팅표")
-  .setDescription("레이팅 대상곡을 이미지로 표시 (생략 시 본인)")
+  .setDescription("레이팅 대상곡을 이미지로 출력합니다.")
   .addUserOption((opt) =>
-    opt.setName("user").setDescription("조회할 유저 (생략 시 본인)").setRequired(false),
+    opt.setName("유저").setDescription("조회할 유저").setRequired(false),
   )
   .addStringOption((opt) =>
     opt
-      .setName("type")
-      .setDescription("레이팅 종류: S-레이팅, 미래시, 다른 리듬게임 환산 (생략 시 maimai DX)")
+      .setName("타입")
+      .setDescription("레이팅 종류")
       .setRequired(false)
       .addChoices(
         { name: GAMES.maimai.label, value: "maimai" },
@@ -32,8 +32,8 @@ export const data = new SlashCommandBuilder()
   )
   .addStringOption((opt) =>
     opt
-      .setName("date")
-      .setDescription("과거 날짜의 레이팅표 (YYYY-MM-DD, 생략 시 최신)")
+      .setName("날짜")
+      .setDescription("과거 날짜의 레이팅표 (YYYY-MM-DD)")
       .setRequired(false),
   );
 
@@ -46,9 +46,9 @@ const dayOf = (ms: number) => kstStamp(ms).slice(0, 10);
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
   await show(
     interaction,
-    (interaction.options.getUser("user") ?? interaction.user).id,
-    interaction.options.getString("type") ?? "maimai",
-    (interaction.options.getString("date") ?? "").trim(),
+    (interaction.options.getUser("유저") ?? interaction.user).id,
+    interaction.options.getString("타입") ?? "maimai",
+    (interaction.options.getString("날짜") ?? "").trim(),
   );
 }
 

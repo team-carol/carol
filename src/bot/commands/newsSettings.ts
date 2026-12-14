@@ -14,7 +14,7 @@ const SOURCE_LABEL_KEY = {
 
 export const data = new SlashCommandBuilder()
   .setName("공지설정")
-  .setDescription("maimai 공식 공지를 올릴 채널 설정 (관리자 전용)")
+  .setDescription("maimai 공식 공지를 디스코드 채널에 게시합니다. (관리자 전용)")
   .addStringOption((o) =>
     o.setName("사이트").setDescription("공지 출처").setRequired(false)
       .addChoices(
@@ -23,7 +23,7 @@ export const data = new SlashCommandBuilder()
       ),
   )
   .addChannelOption((o) =>
-    o.setName("채널").setDescription("공지를 올릴 채널 (생략 시 현재 설정 표시)").setRequired(false)
+    o.setName("채널").setDescription("공지를 올릴 채널").setRequired(false)
       .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement),
   )
   .addBooleanOption((o) =>

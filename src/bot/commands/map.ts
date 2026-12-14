@@ -6,7 +6,7 @@ import { notRegisteredNotice } from "../utils/notRegistered";
 
 export const data = new SlashCommandBuilder()
   .setName("지방")
-  .setDescription("내 maimai DX 지방 진행도 보기");
+  .setDescription("자신의 지방 진행도를 봅니다.");
 
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
   const friendCode = await getUserFriendCode(interaction.user.id);

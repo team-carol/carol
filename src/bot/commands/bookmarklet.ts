@@ -15,7 +15,7 @@ import { color as BRAND, toInt } from "@team-carol/design-system";
 
 export const data = new SlashCommandBuilder()
   .setName("북마클릿")
-  .setDescription("캐롤봇 추가 북마클릿(서클·지방·게임 설정) 설치 가이드");
+  .setDescription("캐롤봇 추가 북마클릿(서클, 지방, 게임 설정) 설치 가이드.");
 
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
   const token = await getUserSyncToken(interaction.user.id);

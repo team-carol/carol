@@ -175,7 +175,7 @@ test("/도움말: 인사·버전 → 아이콘 묶음별 인용 줄(명령어 �
   assert.equal(json.components[0].type, 9, "제목 옆 봇 아바타(섹션)");
   const { texts, buttons } = walk(json);
   assert.ok(texts[0].startsWith("## 👋 안녕하세요, 캐롤봇입니다!"));
-  assert.ok(texts[0].includes("서비스 버전 `9.9.9`"));
+  assert.ok(texts[0].includes("배포 버전 `v9.9.9`"));
   const body = texts.slice(1, -1).join("\n");
   assert.ok(!body.includes("관리 페이지"), "/관리 는 숨긴다");
   const order = ["### 🔰 시작하기", "> `/마이시프트 연동` - maishift 아이디를 연동합니다.", "> `/마이시프트 해제` - maishift 연동을 해제합니다.",

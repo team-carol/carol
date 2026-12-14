@@ -14,12 +14,12 @@ export const data = new SlashCommandBuilder()
   .setName("성과")
   .setDescription("04:00 KST 기준 일일 성과")
   .addUserOption((opt) =>
-    opt.setName("user").setDescription("조회할 유저 (생략 시 본인)").setRequired(false),
+    opt.setName("유저").setDescription("조회할 유저").setRequired(false),
   )
   .addStringOption((opt) =>
     opt
-      .setName("date")
-      .setDescription("조회할 날짜 (YYYY-MM-DD, 생략 시 오늘)")
+      .setName("날짜")
+      .setDescription("조회할 날짜 (YYYY-MM-DD)")
       .setRequired(false),
   );
 
@@ -35,7 +35,7 @@ function isPlayDayKey(value: string): boolean {
 const ACHIEVEMENT_PAGE_SIZE = 5;
 
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
-  await show(interaction, (interaction.options.getUser("user") ?? interaction.user).id, interaction.options.getString("date") ?? "");
+  await show(interaction, (interaction.options.getUser("유저") ?? interaction.user).id, interaction.options.getString("날짜") ?? "");
 }
 
 /** /성과 와 /사진관 버튼이 같이 쓴다. requestedDay 가 비면 오늘. */
