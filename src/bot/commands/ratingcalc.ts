@@ -18,7 +18,7 @@ function poolDelta(sortedRs: number[], cap: number, rs: number): number {
 
 export const data = new SlashCommandBuilder()
   .setName("레이팅계산기")
-  .setDescription("상수와 달성률로 곡 레이팅과 총합 레이팅 변화를 계산")
+  .setDescription("상수와 달성률로 곡 레이팅과 총합 레이팅 변화를 계산합니다.")
   .addNumberOption((o) =>
     o.setName("상수").setDescription("보면정수 (예: 13.5)").setRequired(true),
   )
@@ -27,7 +27,7 @@ export const data = new SlashCommandBuilder()
       .setMinValue(0).setMaxValue(101),
   )
   .addBooleanOption((o) =>
-    o.setName("ap").setDescription("올퍼펙트(AP/AP+) 여부 — 곡 레이팅 +1").setRequired(false),
+    o.setName("ap").setDescription("AP 여부").setRequired(false),
   );
 
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {

@@ -14,10 +14,10 @@ import { noteStampNames } from "../../nameTranslations";
 export const data = new SlashCommandBuilder()
   .setName("스탬프")
   .setDescription("스탬프 카드 현황 (maishift)")
-  .addUserOption((opt) => opt.setName("user").setDescription("조회할 유저 (생략 시 본인)").setRequired(false));
+  .addUserOption((opt) => opt.setName("유저").setDescription("조회할 유저").setRequired(false));
 
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
-  await show(interaction, (interaction.options.getUser("user") ?? interaction.user).id);
+  await show(interaction, (interaction.options.getUser("유저") ?? interaction.user).id);
 }
 
 /** /스탬프 와 /사진관 버튼이 같이 쓴다. */

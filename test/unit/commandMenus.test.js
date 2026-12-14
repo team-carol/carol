@@ -124,3 +124,15 @@ test("canonicalOrder: 예전 페이지가 바뀐 이름으로 보낸 순서를 �
   // 두 옵션 이름을 맞바꾼 경우: 원래 이름과 같은 값은 그대로
   assert.deepEqual(co.canonicalOrder("곡추천", ["필수", "레벨", "user"], { optionNames: { 레벨: "user", user: "레벨" } }), ["필수", "레벨", "user"]);
 });
+
+test("옵션 이름 덮어쓰기를 코드 기본값으로 옮긴 뒤 남은 덮어쓰기(user → 유저)는 들어온 이름을 되돌리지 않는다", () => {
+  const now = { ...DEF, options: DEF.options.map((o) => (o.name === "user" ? { ...o, name: "유저" } : o)) };
+  const maps = co.liveOptionNameMaps({ 곡추천: { optionNames: { user: "유저", 레벨: "단계" } } }, [{ key: "곡추천", json: now }]);
+  assert.deepEqual([...maps.get("곡추천")], [["단계", "레벨"]]);
+  // 정의를 모르는 명령은 예전처럼 다 넣는다
+  assert.deepEqual([...co.liveOptionNameMaps({ 랜덤: { optionNames: { user: "유저" } } }, []).get("랜덤")], [["유저", "user"]]);
+  // 남은 게 없으면 그 명령은 빠진다
+  assert.equal(co.liveOptionNameMaps({ 곡추천: { optionNames: { user: "유저" } } }, [{ key: "곡추천", json: now }]).has("곡추천"), false);
+  // 디스코드에 올릴 모양에도 입히지 않는다
+  assert.deepEqual(co.applyOverride(now, { optionNames: { user: "유저" } }).options.map((o) => o.name), ["필수", "레벨", "유저"]);
+});

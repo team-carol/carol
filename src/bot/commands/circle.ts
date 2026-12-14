@@ -14,12 +14,12 @@ import { notRegisteredNotice } from "../utils/notRegistered";
 // 서클 챌린지 버튼(circle:challenge:<userId>)은 누른 사람의 기록으로 과제곡 /검색 결과를 띄운다.
 export const data = new SlashCommandBuilder()
   .setName("서클")
-  .setDescription("maimai DX 서클 정보 보기 (생략 시 본인)")
+  .setDescription("자신이 속한 서클의 정보를 봅니다.")
   .addUserOption((opt) =>
-    opt.setName("user").setDescription("조회할 유저 (생략 시 본인)").setRequired(false),
+    opt.setName("유저").setDescription("조회할 유저").setRequired(false),
   )
   .addStringOption((opt) =>
-    opt.setName("형식").setDescription("이미지 카드로 볼지 임베드로 볼지 (기본: 이미지)").setRequired(false)
+    opt.setName("형식").setDescription("이미지 / 임베드").setRequired(false)
       .addChoices({ name: "이미지", value: "image" }, { name: "임베드", value: "embed" }),
   );
 
@@ -42,7 +42,7 @@ async function loadCircle(targetId: string, viewerId: string): Promise<Loaded> {
 }
 
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
-  const target = interaction.options.getUser("user") ?? interaction.user;
+  const target = interaction.options.getUser("유저") ?? interaction.user;
   await show(interaction, target.id, interaction.options.getString("형식") === "embed" ? "embed" : "image");
 }
 

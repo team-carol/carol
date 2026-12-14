@@ -16,19 +16,19 @@ import { normalizeQuery, aliasMatches, getTranslation, withoutGeunPrefix, artist
 
 export const data = new SlashCommandBuilder()
   .setName("검색")
-  .setDescription("내 클리어 기록에서 곡을 검색")
+  .setDescription("maimai DX에 수록된 곡을 검색합니다.")
   .addStringOption((opt) =>
     opt
       .setName("검색어")
-      .setDescription("곡명·아티스트 (별명 가능)")
+      .setDescription("곡명 및 아티스트명 (별명 가능)")
       .setRequired(true)
       .setMaxLength(50)
       .setAutocomplete(true),
   )
   .addStringOption((opt) =>
     opt
-      .setName("type")
-      .setDescription("채보 타입 (Optional)")
+      .setName("st_dx")
+      .setDescription("채보 타입")
       .setRequired(false)
       .addChoices(
         { name: "STANDARD", value: "ST" },
@@ -37,8 +37,8 @@ export const data = new SlashCommandBuilder()
   )
   .addUserOption((opt) =>
     opt
-      .setName("user")
-      .setDescription("조회할 유저 (생략 시 본인)")
+      .setName("유저")
+      .setDescription("조회할 유저")
       .setRequired(false),
   );
 
@@ -50,7 +50,7 @@ export const data = new SlashCommandBuilder()
 export async function autocomplete(interaction: AutocompleteInteraction): Promise<void> {
   const typed = interaction.options.getFocused();
   if (!normalizeQuery(typed)) { await interaction.respond([]); return; }
-  const type = interaction.options.getString("type") ?? "";
+  const type = interaction.options.getString("st_dx") ?? "";
   // 곡명·별명으로 맞은 곡이 먼저, 아티스트(이름·아티스트 별명)로만 맞은 곡은 뒤에(이름 옆에 아티스트를 붙인다).
   const find = (q: string) => {
     const rank = (t: string) => {
@@ -79,7 +79,7 @@ export async function autocomplete(interaction: AutocompleteInteraction): Promis
 export async function execute(
   interaction: ChatInputCommandInteraction,
 ): Promise<void> {
-  const target = interaction.options.getUser("user") ?? interaction.user;
+  const target = interaction.options.getUser("유저") ?? interaction.user;
   const userId = target.id;
   const friendCode = await getUserFriendCode(userId);
   const cached = friendCode ? await getCachedProfile(friendCode) : null;
@@ -89,7 +89,7 @@ export async function execute(
     return;
   }
   const query = interaction.options.getString("검색어", true);
-  const typeFilter = interaction.options.getString("type") ?? "";
+  const typeFilter = interaction.options.getString("st_dx") ?? "";
   await interaction.deferReply();
   try {
     const result = await searchResultEmbeds(

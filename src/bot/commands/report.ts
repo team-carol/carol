@@ -31,7 +31,7 @@ import { color as BRAND, toInt } from "@team-carol/design-system";
 
 export const data = new SlashCommandBuilder()
   .setName("문의")
-  .setDescription("버그·문의를 GitHub 이슈로 등록합니다")
+  .setDescription("버그 및 문의를 개발자에게 전송합니다.")
   .setContexts(InteractionContextType.Guild, InteractionContextType.BotDM, InteractionContextType.PrivateChannel);
 
 export const contextData = new ContextMenuCommandBuilder()
