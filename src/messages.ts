@@ -126,7 +126,10 @@ export const MESSAGES = {
   "news.viewOriginal": "원문 보기",
   "news.viewTranslated": "번역 보기",
   "news.machineTranslated": "기계 번역된 내용입니다.",
-  "news.truncated": "…\n\n(내용이 길어 잘렸습니다. [원문 보기]({url}))",
+  // 본문 보기 카드 맨 아래의 공식 사이트 링크 버튼
+  "news.openSite": "공식 사이트에서 보기",
+  // 본문이 메시지 세 개에도 다 들어가지 않을 때 꼬리말
+  "news.truncatedNote": "내용이 길어 여기까지만 보여 드립니다. 나머지는 공식 사이트에서 확인해 주세요.",
   "news.detailExpired": "보관 기간이 지난 공지입니다. 임베드 제목의 링크로 원문을 확인해주세요.",
   "news.detailEmpty": "본문을 가져오지 못했습니다. [원문 보기]({url})",
   "news.translationPending": "번역을 준비 중입니다. 잠시 후 다시 눌러주세요. [원문 보기]({url})",

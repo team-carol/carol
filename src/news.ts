@@ -1,8 +1,11 @@
 // maimai 공식 사이트 공지 폴링.
-//   jp   : info-maimai.sega.jp 의 WordPress RSS (제목·링크·요약)
+//   jp   : info-maimai.sega.jp 의 공지 목록(공식 사이트가 쓰는 JSON, 캐시 없음) + 글 페이지(본문).
+//          목록을 못 받으면 WordPress RSS(제목·링크·요약·본문)로 대신한다 — RSS 는 CDN 이 길게 캐시해
+//          새 공지가 몇 시간씩 늦게 보인다(2026-12-23 실측: 두 사본이 17.7시간·11.9시간 전 것).
 //   intl : maimai.sega.com 의 배너 캐러셀 JSON (이미지만)
-// 두 출처 모두 ETag/Last-Modified 를 주므로 조건부 요청으로 변경 없을 땐 0바이트로 끝난다.
+// RSS 와 intl 은 ETag/Last-Modified 를 주므로 조건부 요청으로 변경 없을 땐 0바이트로 끝난다.
 import * as cheerio from "cheerio";
+import { htmlToNewsBody } from "./newsBody";
 
 export const NEWS_SOURCES = ["jp", "intl"] as const;
 export type NewsSource = (typeof NEWS_SOURCES)[number];
@@ -16,7 +19,7 @@ export interface NewsItem {
   title?: string;
   url?: string;
   summary?: string;
-  /** 공지 본문 전문(텍스트). jp 만. RSS 의 content:encoded 에서 뽑는다. */
+  /** 공지 본문 전문. jp 만. 구조를 남긴 줄 단위 글(src/newsBody.ts 형식). */
   body?: string;
   imageUrl?: string;
   publishedAt?: number;
@@ -48,19 +51,6 @@ function textOf(html: string, limit: number): string {
   return text.length > limit ? text.slice(0, limit - 1) + "…" : text;
 }
 
-// 본문 전문. <br>/<p> 를 줄바꿈으로 살려서 문단 구조를 유지한다(번역 품질과 가독성 모두에 필요).
-function bodyTextOf(html: string): string {
-  const $ = cheerio.load(html);
-  $("script, style").remove();
-  $("br").replaceWith("\n");
-  $("p, div, li, tr, h1, h2, h3, h4").each((_, el) => { $(el).append("\n"); });
-  return $.root().text()
-    .replace(/[ \t\u3000]+/g, " ")
-    .replace(/ *\n */g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
-
 export function parseJpFeed(xml: string): NewsItem[] {
   const $ = cheerio.load(xml, { xmlMode: true });
   const items: NewsItem[] = [];
@@ -74,11 +64,87 @@ export function parseJpFeed(xml: string): NewsItem[] {
       title: item.find("title").first().text().trim(),
       url: item.find("link").first().text().trim(),
       summary: textOf(item.find("description").first().text(), 300),
-      body: bodyTextOf(item.find("content\\:encoded").first().text() || item.find("description").first().text()),
+      body: htmlToNewsBody(item.find("content\\:encoded").first().text() || item.find("description").first().text()),
       publishedAt: Number.isFinite(published) ? published : undefined,
     });
   });
   return items;
+}
+
+// ── 내수판 공지 목록 ─────────────────────────────────────────────────────────
+// 공식 사이트(maimai.sega.jp)가 공지 목록에 쓰는 주소. CDN 캐시를 타지 않아 올라온 즉시 보인다.
+// 대신 2019년부터의 공지 전체(약 200KB)를 매번 통째로 주고 조건부 요청(ETag)도 크기 제한도 없다
+// (per_page·count·limit 를 붙여도 같다, 2026-12-23 확인). 원본 서버가 매번 새로 만드는 응답이므로
+// 자주 부르지 말 것 — 폴러가 10분에 한 번만 부른다(JP_LIST_MIN_INTERVAL_MS).
+export const JP_LIST_URL = "https://info-maimai.sega.jp/wp-json/thistheme/v1/articlesRest";
+const LIST_TIMEOUT_MS = 20000;
+
+/** 글 번호 → RSS guid 와 같은 꼴의 id. 예전에 RSS 로 본 공지와 같은 id 가 되어 다시 올라가지 않는다. */
+export function jpItemId(postNo: string): string {
+  return `https://info-maimai.sega.jp/?p=${postNo}`;
+}
+
+/** 목록 JSON → 최신순 그대로의 공지 전체(본문은 없다). 글 번호를 못 읽는 항목은 건너뛴다. */
+export function parseJpList(json: string): NewsItem[] {
+  const parsed: unknown = JSON.parse(json);
+  if (!Array.isArray(parsed)) throw new Error("목록이 배열이 아님");
+  const items: NewsItem[] = [];
+  for (const row of parsed) {
+    if (!row || typeof row !== "object") continue;
+    const r = row as Record<string, unknown>;
+    const url = typeof r.permalink === "string" ? r.permalink.trim() : "";
+    const postNo = /^https:\/\/info-maimai\.sega\.jp\/(\d+)\/?$/.exec(url)?.[1];
+    if (!postNo) continue;
+    const title = typeof r.title === "string" ? r.title.trim() : "";
+    const thumbnail = typeof r.thumbnail === "string" && /^https?:\/\//.test(r.thumbnail) ? r.thumbnail : undefined;
+    items.push({ id: jpItemId(postNo), title, url, imageUrl: thumbnail });
+  }
+  return items;
+}
+
+export async function fetchJpList(): Promise<NewsItem[]> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), LIST_TIMEOUT_MS);
+  try {
+    const res = await fetch(JP_LIST_URL, {
+      headers: { "user-agent": USER_AGENT, accept: "application/json" },
+      signal: controller.signal,
+      redirect: "follow",
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const items = parseJpList(await res.text());
+    // 빈 목록은 정상일 수 없다(수백 건이 온다). 형식이 바뀐 것으로 보고 RSS 로 넘긴다.
+    if (!items.length) throw new Error("목록에서 공지를 읽지 못함");
+    return items;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 글 페이지 HTML → 본문(저장 형식)과 대표 이미지(og:image). */
+export function parseArticlePage(html: string): { body: string; imageUrl?: string } {
+  const $ = cheerio.load(html);
+  const area = $(".newsArea-body .maiMd").first();
+  const bodyHtml = (area.length ? area : $(".newsArea-body").first()).html() ?? "";
+  const hit = OG_IMAGE.exec(html) ?? OG_IMAGE_REVERSED.exec(html);
+  return { body: htmlToNewsBody(bodyHtml), imageUrl: hit?.[1] };
+}
+
+/** 새 공지의 글 페이지를 받아 본문과 대표 이미지를 꺼낸다. 새 글은 CDN 에 아직 없어 원본에서 바로 온다. */
+export async function fetchArticle(url: string): Promise<{ body: string; imageUrl?: string }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      headers: { "user-agent": USER_AGENT, accept: "text/html", "accept-encoding": "identity" },
+      signal: controller.signal,
+      redirect: "follow",
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return parseArticlePage(await res.text());
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function parseIntlBanners(json: string): NewsItem[] {
