@@ -126,6 +126,7 @@ export const COMMAND_L10N: Record<string, CommandL10n> = {
         choices: {
           jp: ["Japan (info-maimai.sega.jp)", "日本版 (info-maimai.sega.jp)"],
           intl: ["International (maimai.sega.com)", "海外版 (maimai.sega.com)"],
+          x: ["Official X (@maimai_official)", "公式X (@maimai_official)"],
         },
       },
       채널: {
