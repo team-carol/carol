@@ -3,8 +3,10 @@
 // 목록을 못 받으면 예전처럼 RSS 를 본다. 국제판 배너와 RSS 는 조건부 요청이라 변경이 없으면 비용이 사실상 0이다.
 import { Client, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, type ButtonInteraction } from "discord.js";
 import {
-  fetchNews, fetchArticleImage, fetchJpList, fetchArticle, jpItemId, NEWS_SOURCES, type NewsItem, type NewsSource,
+  fetchNews, fetchArticleImage, fetchJpList, fetchArticle, jpItemId, NEWS_SOURCES,
+  type NewsItem, type NewsSource, type SiteSource,
 } from "../news";
+import { isConfigured as xConfigured, readNewPosts, fixupUrl } from "../xNews";
 import { newsExcerpt } from "../newsBody";
 import { newsDetailMessages } from "./utils/newsView";
 import {
@@ -36,7 +38,7 @@ const POLL_JITTER_MS = 45 * 1000;
 // 다운타임 뒤 한꺼번에 쏟아지는 것을 막는다. 초과분은 게시 없이 '본 것'으로만 기록.
 const MAX_POST_PER_POLL = 5;
 
-const SOURCE_COLOR: Record<NewsSource, number> = { jp: 0xe4007f, intl: 0x00a0e9 };
+const SOURCE_COLOR: Record<SiteSource, number> = { jp: 0xe4007f, intl: 0x00a0e9 };
 // 본문 보관 기간. 지난 뒤엔 버튼이 "기간 지남" 안내로 응답한다.
 export const ARTICLE_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 const ARTICLE_PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -73,6 +75,8 @@ export function buildPost(
 ): { content?: string; embeds?: EmbedBuilder[]; components?: ActionRowBuilder<ButtonBuilder>[] } {
   // 국제판은 배너 이미지 한 장이 공지 전체다. URL 만 보내면 디스코드가 크게 렌더한다.
   if (source === "intl") return { content: item.imageUrl };
+  // X 는 fixupx 링크만 보낸다. 디스코드가 그 주소로 임베드(한국어 자동 번역 포함)를 그린다.
+  if (source === "x") return { content: item.url };
   const embed = new EmbedBuilder()
     .setColor(SOURCE_COLOR.jp)
     .setTitle(item.title?.slice(0, 256) || msg("news.untitled"))
@@ -122,7 +126,7 @@ async function postToChannels(
   }
 }
 
-async function pollSource(client: Client, source: NewsSource): Promise<void> {
+async function pollSource(client: Client, source: SiteSource): Promise<void> {
   const state = await getNewsFeedState(source) as { etag: string; lastModified: string } | null;
   const res = await fetchNews(source, state);
   if (res.notModified) return;
@@ -232,6 +236,30 @@ export function pickListItems(
     };
   }
   return { fresh: list.slice(0, JP_LIST_WINDOW).filter((i) => !seen.has(i.id)).reverse(), markOnly: [] };
+}
+
+/**
+ * 공식 X 계정의 새 글을 fixupx 링크로 올린다. X API 는 읽은 글 수만큼 돈이 들므로 토큰이 있고
+ * X 를 받는 서버가 하나라도 있을 때만 부른다. news_feed_state 의 x 행에 다음 since_id(etag 칸)와
+ * 계정 번호(last_modified 칸)를 둔다. 처음에는 기준선만 잡고 올리지 않는다.
+ */
+async function pollX(client: Client): Promise<void> {
+  if (!xConfigured()) return;
+  const targets = await listNewsChannels("x") as { guildId: string; channelId: string }[];
+  if (!targets.length) return;
+  const state = await getNewsFeedState("x") as { etag: string; lastModified: string } | null;
+  const res = await readNewPosts({ userId: state?.lastModified, sinceId: state?.etag });
+  if (!res) return;
+  if (!state?.etag) {
+    await markNewsSeen("x", res.postIds);
+    await setNewsFeedState("x", res.newestId ?? "", res.userId);
+    console.log(`[news] x 기준선 설정: ${res.postIds.length}건 (게시하지 않음)`);
+    return;
+  }
+  const seen = await getSeenNewsIds("x") as Set<string>;
+  const fresh: NewsItem[] = res.postIds.filter((id) => !seen.has(id)).map((id) => ({ id, url: fixupUrl(id) }));
+  if (fresh.length) await publish(client, "x", fresh);
+  if (res.newestId && res.newestId !== state.etag) await setNewsFeedState("x", res.newestId, res.userId);
 }
 
 // Claude 번역을 켠 뒤 한 번: 이미 올라간 가장 최근 공지 1건의 본문을 새 형식으로 다시 받아 다시 번역해 둔다
@@ -377,6 +405,7 @@ export async function runNewsPoll(client: Client): Promise<void> {
   for (const source of NEWS_SOURCES) {
     try {
       if (source === "jp") await pollJp(client);
+      else if (source === "x") await pollX(client);
       else await pollSource(client, source);
     } catch (e) {
       console.error(`[news] ${source} 폴링 실패:`, e instanceof Error ? e.message : e);

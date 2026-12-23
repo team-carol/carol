@@ -17,6 +17,9 @@ export const CONFIG = require("../config.json") as {
   anthropicModel?: string;
   geminiApiKey?: string;
   geminiModel?: string;
+  /** X API Bearer 토큰(X 개발자 콘솔에서 발급). 있으면 /공지설정 의 X 출처가 켜진다. 읽은 글 수만큼 돈이 든다.
+   *  읽기만 한다 — 설정 되쓰기 금지. → src/xNews.ts */
+  xBearerToken?: string;
   // mai-notes 채보 본문을 받아올지. 생략하면 켜짐(2026-10-25 운영자 허락). false 면 새 본문을 받지 않는다.
   mainotesFetchCharts?: boolean;
   /** maishift 공식 API 키(X-API-Key). 설정 › 개발자에서 발급. */

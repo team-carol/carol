@@ -4,12 +4,14 @@ import {
 } from "discord.js";
 import { getNewsChannels, setNewsChannel, clearNewsChannel } from "../../storage";
 import { isNewsSource, type NewsSource } from "../../news";
+import { isConfigured as xConfigured } from "../../xNews";
 import { msg } from "../../messages";
 import { color as BRAND, toInt } from "@team-carol/design-system";
 
 const SOURCE_LABEL_KEY = {
   jp: "newsSettings.jpField",
   intl: "newsSettings.intlField",
+  x: "newsSettings.xField",
 } as const;
 
 export const data = new SlashCommandBuilder()
@@ -20,6 +22,7 @@ export const data = new SlashCommandBuilder()
       .addChoices(
         { name: "내수판 (info-maimai.sega.jp)", value: "jp" },
         { name: "국제판 (maimai.sega.com)", value: "intl" },
+        { name: "공식 X (@maimai_official)", value: "x" },
       ),
   )
   .addChannelOption((o) =>
@@ -42,7 +45,7 @@ async function currentSettings(guildId: string) {
       new EmbedBuilder()
         .setTitle(msg("newsSettings.title"))
         .setColor(toInt(BRAND.accent))
-        .addFields(field("jp"), field("intl"))
+        .addFields(field("jp"), field("intl"), field("x"))
         .setFooter({ text: msg("newsSettings.hint") }),
     ],
   };
@@ -80,6 +83,11 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
   }
   if (!channel || !("send" in channel)) {
     await interaction.reply({ content: msg("newsSettings.badChannel"), flags: MessageFlags.Ephemeral });
+    return;
+  }
+  // X 는 봇 운영자가 X API 토큰을 넣어 둔 봇에서만 돈다. 설정은 저장하지 않고 알린다.
+  if (source === "x" && !xConfigured()) {
+    await interaction.reply({ content: msg("newsSettings.xUnavailable"), flags: MessageFlags.Ephemeral });
     return;
   }
   await setNewsChannel(guildId, source, channel.id);
