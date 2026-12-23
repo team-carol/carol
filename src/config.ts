@@ -10,6 +10,11 @@ export const CONFIG = require("../config.json") as {
   carolIssueBaseUrl?: string;
   carolSharedSecret?: string;
   carolIssueGuildId?: string;
+  /** 내수판 공지 번역용 Anthropic API 키(Console 에서 발급). 있으면 Claude 로 번역하고, 실패하면 Gemini 로 넘어간다.
+   *  읽기만 한다 — 설정 되쓰기 금지. → src/translate.ts */
+  anthropicApiKey?: string;
+  /** 번역 모델. 생략하면 claude-opus-5-6. */
+  anthropicModel?: string;
   geminiApiKey?: string;
   geminiModel?: string;
   // mai-notes 채보 본문을 받아올지. 생략하면 켜짐(2026-10-25 운영자 허락). false 면 새 본문을 받지 않는다.
