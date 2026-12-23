@@ -7,8 +7,11 @@
 import * as cheerio from "cheerio";
 import { htmlToNewsBody } from "./newsBody";
 
-export const NEWS_SOURCES = ["jp", "intl"] as const;
+// 서버가 채널을 지정해 받아 볼 수 있는 출처. x 는 공식 X 계정(src/xNews.ts)이고 나머지는 공식 사이트다.
+export const NEWS_SOURCES = ["jp", "intl", "x"] as const;
 export type NewsSource = (typeof NEWS_SOURCES)[number];
+/** 이 파일이 직접 읽는 공식 사이트 출처. */
+export type SiteSource = Exclude<NewsSource, "x">;
 export function isNewsSource(v: string): v is NewsSource {
   return (NEWS_SOURCES as readonly string[]).includes(v);
 }
@@ -32,7 +35,7 @@ export interface NewsFetchResult {
   lastModified: string;
 }
 
-export const SOURCE_URL: Record<NewsSource, string> = {
+export const SOURCE_URL: Record<SiteSource, string> = {
   jp: "https://info-maimai.sega.jp/feed/",
   intl: "https://maimai.sega.com/assets/data/banners.json",
 };
@@ -165,7 +168,7 @@ export function parseIntlBanners(json: string): NewsItem[] {
 // Cache-Control: no-cache 도 쿼리스트링 캐시버스터도 무시되므로, 두 변형을 모두
 // 물어보고 Last-Modified 가 더 최신인 응답을 쓴다.
 // intl 은 항상 age=0 으로 내려와 변형을 나눌 필요가 없다.
-const SOURCE_ENCODINGS: Record<NewsSource, readonly string[]> = {
+const SOURCE_ENCODINGS: Record<SiteSource, readonly string[]> = {
   jp: ["identity", "gzip"],
   intl: [""],
 };
@@ -178,7 +181,7 @@ interface VariantResult {
 }
 
 async function requestVariant(
-  source: NewsSource,
+  source: SiteSource,
   encoding: string,
   prev?: { etag?: string; lastModified?: string } | null,
   useEtag = true,
@@ -233,7 +236,7 @@ export async function fetchArticleImage(url: string): Promise<string | undefined
  * items 는 오래된 것부터(게시 순서대로) 정렬해 돌려준다.
  */
 export async function fetchNews(
-  source: NewsSource,
+  source: SiteSource,
   prev?: { etag?: string; lastModified?: string } | null,
 ): Promise<NewsFetchResult> {
   const encodings = SOURCE_ENCODINGS[source];

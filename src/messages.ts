@@ -136,6 +136,9 @@ export const MESSAGES = {
   "newsSettings.title": "공지 알림 설정",
   "newsSettings.jpField": "내수판 (info-maimai.sega.jp)",
   "newsSettings.intlField": "국제판 (maimai.sega.com)",
+  "newsSettings.xField": "공식 X (@maimai_official)",
+  // /공지설정 에서 X 를 골랐는데 이 봇에 X API 토큰이 없을 때
+  "newsSettings.xUnavailable": "이 봇에는 X 공지가 설정되어 있지 않습니다.",
   "newsSettings.off": "꺼짐",
   "newsSettings.set": "{source} 공지를 {channel} 에 올립니다.",
   "newsSettings.cleared": "{source} 공지 알림을 껐습니다.",
