@@ -77,7 +77,7 @@ const TILE_R = 10; // 자켓 타일 모서리 (랜딩 카드처럼 둥글게)
 const PANEL_R = 16; // 섹션 패널 모서리 (랜딩 rounded-2xl)
 const ACCENT = BRAND.accent;
 // 카드 레이아웃/계산이 바뀌면 올린다 → 기존 렌더 캐시가 자동 무효화됨
-const CARD_VERSION = 21;
+const CARD_VERSION = 22;
 
 // ─── Satori element helper (no JSX) ───────────────────────────────────────
 type El = {
@@ -712,6 +712,8 @@ function sectionLabel(
   count: number,
   avg: number,
   formatRS: (v: number) => string,
+  /** 평균 옆에 붙일 환산값 글(평균 × 50). 없으면 평균만. */
+  scaled?: string,
 ): El {
   return el(
     "div",
@@ -742,6 +744,9 @@ function sectionLabel(
         { fontSize: 11, fontWeight: 700, color: BRAND.accentSoft, marginLeft: 5 },
         formatRS(avg),
       ),
+      ...(scaled
+        ? [el("span", { fontSize: 10, fontWeight: 700, color: BRAND.muted, marginLeft: 5 }, scaled)]
+        : []),
     ],
   );
 }
@@ -767,6 +772,20 @@ function cardGrid(
     { display: "flex", flexWrap: "wrap", width, gap: GAP },
     cards,
   );
+}
+
+// maimai 레이팅에 들어가는 곡 수(신곡 15 + 구곡 35).
+const RATING_SONG_COUNT = 50;
+
+/**
+ * maimai 레이팅표 섹션의 평균과 그 옆 환산값("327.0 [~16350]", 2026-12-28 사용자 요청).
+ * maishift 프로필 화면이 보여 주는 값과 같아야 해서 그 화면의 식을 그대로 쓴다(API 에는 없는 값이라 화면 코드에서 확인):
+ * 평균 = 합 ÷ 정해진 곡 수(신곡 15·구곡 35 — 실제 곡 수가 모자라도 이 수로 나눈다), 환산값 = floor(합 ÷ 곡 수 × 50).
+ * 반올림이 아니라 내림이다. 식을 바꾸지 말 것 — maishift 와 값이 어긋난다.
+ */
+export function sectionStats(vms: readonly { rs: number }[], size: number): { sum: number; mean: number; scaled: number } {
+  const sum = vms.reduce((s, v) => s + v.rs, 0);
+  return { sum, mean: sum / size, scaled: Math.floor(sum / size * RATING_SONG_COUNT) };
 }
 
 function avg(vms: CardVM[]): number {
@@ -848,7 +867,8 @@ export async function renderRatingCard(
 
   // 섹션 구성. maimai는 기존 동작(레이팅 대상 50곡)을 그대로 유지하고,
   // 타 게임은 mai-log와 동일하게 전체 기록에서 게임별 규칙으로 다시 뽑는다.
-  const sections: { label: string; cols: number; vms: CardVM[] }[] = [];
+  // size 는 maimai 레이팅표의 정해진 곡 수(신곡 15·구곡 35). 있으면 평균과 환산값을 maishift 와 같은 식으로 셈한다(sectionStats).
+  const sections: { label: string; cols: number; vms: CardVM[]; size?: number }[] = [];
   let totalRs: string;
   let sRatingMean = 0;
 
@@ -895,8 +915,8 @@ export async function renderRatingCard(
         : records.slice(15, 50);
     const newVms: CardVM[] = newRecords.map((r) => ({ ...vmOf(r), version: versionBadge(r, profile.server) }));
     const otherVms = otherRecords.map(vmOf);
-    sections.push({ label: "NEW", cols: 3, vms: newVms });
-    sections.push({ label: "OTHERS", cols: 7, vms: otherVms });
+    sections.push({ label: "NEW", cols: 3, vms: newVms, size: 15 });
+    sections.push({ label: "OTHERS", cols: 7, vms: otherVms, size: 35 });
     // 헤더에는 프로필에 저장된 실제 레이팅을 표시
     totalRs = String(
       profile.rating || newVms.concat(otherVms).reduce((s, v) => s + v.rs, 0),
@@ -1086,8 +1106,10 @@ export async function renderRatingCard(
     ],
   );
 
-  const sectionPanel = (sec: { label: string; cols: number; vms: CardVM[] }): El =>
-    el(
+  const sectionPanel = (sec: { label: string; cols: number; vms: CardVM[]; size?: number }): El => {
+    // maimai 섹션(size 가 있음)은 maishift 화면과 같은 식으로 평균과 그 옆 환산값을 낸다. 나머지는 평균만.
+    const stats = sec.size ? sectionStats(sec.vms, sec.size) : null;
+    return el(
       "div",
       {
         display: "flex",
@@ -1099,10 +1121,12 @@ export async function renderRatingCard(
         borderRadius: PANEL_R,
       },
       [
-        sectionLabel(sec.label, sec.vms.length, avg(sec.vms), formatAvg),
+        sectionLabel(sec.label, sec.vms.length, stats ? stats.mean : avg(sec.vms), formatAvg,
+          stats ? msg("ratingCard.avgScaled", { value: stats.scaled }) : undefined),
         cardGrid(sec.vms, sec.cols, 1, jackets, cmColor),
       ],
     );
+  };
 
   const body = twoCol
     ? el(
