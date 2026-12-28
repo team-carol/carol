@@ -848,6 +848,8 @@ export const MESSAGES = {
   "ratingCard.sectionSRating": "S-RATING",
   "ratingCard.top": "TOP {count}",
   "ratingCard.avg": "avg",
+  // 섹션 평균 옆: 평균 × 50 을 내린 값(50곡이 모두 이 평균일 때의 레이팅, maishift 프로필 화면과 같은 값). maimai 레이팅표에만 붙는다.
+  "ratingCard.avgScaled": "[~{value}]",
   "ratingCard.ratingLabel": "RATING",
   "ratingCard.volforceLabel": "VOLFORCE",
   "ratingCard.potentialLabel": "POTENTIAL",
