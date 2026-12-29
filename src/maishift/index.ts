@@ -489,6 +489,18 @@ export async function getMaishiftUploadDays(link: MaishiftLink): Promise<string[
   }
 }
 
+/** 업로드 목록(최근 순). 이전 기록을 공개하지 않았으면 null. 어긋난 성과를 바로잡을 때 쓴다(src/achievementRepair.ts). */
+export async function getMaishiftUploads(link: MaishiftLink): Promise<MsUpload[] | null> {
+  const entry = await getEntry(link);
+  if (!entry.pastRecordsVisible) return null;
+  try {
+    return (await uploadsOf(link)).list;
+  } catch (e) {
+    if (e instanceof MaishiftError && e.kind === "private") return null;
+    throw e;
+  }
+}
+
 /** before(ms) 보다 앞선 마지막 업로드의 기록. */
 export async function getMaishiftSnapshot(link: MaishiftLink, before: number): Promise<MaishiftSnapshotResult> {
   const entry = await getEntry(link);
