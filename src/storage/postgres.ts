@@ -5,6 +5,7 @@ import type { MaimaiProfile, CircleInfo } from "../scraper";
 import { mergeCircle, type SharedCircle } from "../circleShare";
 import type * as Db from "./types";
 import { calcSongRating, getConstant, levelToNumber } from "../constants";
+import { fcRank, syncRank } from "../marks";
 
 pgTypes.setTypeParser(20, (value) => Number(value));
 
@@ -267,8 +268,6 @@ export interface MainotesTagRow { id:number; name:string; group:string; sort:num
 function* batches<T>(a:T[],n:number):Generator<T[]>{ for(let i=0;i<a.length;i+=n) yield a.slice(i,i+n); }
 
 function hash(text: string): string { return crypto.createHash("sha256").update(text).digest("hex"); }
-function fcRank(v: string): number { const x=v.trim().toUpperCase().replace(/\s+/g, ""); return x === "AP+" || x === "APP" ? 4 : x === "AP" ? 3 : x === "FC+" || x === "FCP" ? 2 : x === "FC" ? 1 : 0; }
-function syncRank(v: string): number { const x=v.trim().toUpperCase().replace(/\s+/g, ""); return x === "FDX+" || x === "FDXP" ? 5 : x === "FDX" ? 4 : x === "FS+" || x === "FSP" ? 3 : x === "FS" ? 2 : x === "SYNC" || x === "S" ? 1 : 0; }
 
 /** circles 행 → SharedCircle. data 가 깨졌으면 null. */
 function sharedCircleRow(x:any):SharedCircle|null{try{return {data:JSON.parse(x.data),syncedAt:Number(x.synced_at),membersAt:Number(x.members_at),rankingAt:Number(x.ranking_at)};}catch{return null;}}
@@ -379,6 +378,12 @@ SELECT u.chart_key AS "chartKey",u.achievement_val AS "achievementVal",u.fc,u.sy
       filled++;
     }
     return filled;
+  }
+  // 다른 판의 날짜로 남은 성과를 maishift 업로드 시각으로 옮긴다(src/achievementRepair.ts). 플레이 ID 도 업로드 기준
+  // ("clear:…")으로 바꿔 /성과 가 업로드 시각으로 적게 한다. 같은 ID 의 성과가 이미 있으면 그대로 둔다.
+  async moveAchievementEventToUpload(profileKey:string,eventKey:string,playedAt:number,sourcePlayId:string,achievementText:string):Promise<boolean>{
+    const r=await this.pool.query("UPDATE achievement_play_event_log SET played_at=$3,source_play_id=$4,event_key=$5,achievement_text=$6 WHERE profile_key=$1 AND event_key=$2 AND NOT EXISTS (SELECT 1 FROM achievement_play_event_log WHERE profile_key=$1 AND event_key<>$2 AND (source_play_id=$4 OR event_key=$5))",[profileKey,eventKey,playedAt,sourcePlayId,hash(`${profileKey}\x1f${sourcePlayId}`),achievementText]);
+    return (r.rowCount??0)>0;
   }
   async getAchievementPlayEventLog(k:string,from?:number,to?:number){const r=await this.q<any>(`SELECT event_key AS "eventKey",profile_key AS "profileKey",source_play_id AS "sourcePlayId",chart_key AS "chartKey",is_baseline AS "isBaseline",played_at AS "playedAt",source_sequence AS "sourceSequence",captured_at AS "capturedAt",source_kind AS "sourceKind",achievement_val AS "achievementVal",fc,sync,rating_up AS "ratingUp",title,diff,level,music_kind AS "musicKind",achievement_text AS "achievementText",record_json AS "recordJson",payload_hash AS "payloadHash",score_gain AS "scoreGain",is_meaningful AS "isMeaningful",level_constant AS "levelConstant",achievement_before AS "achievementBefore",rating_gain AS "ratingGain" FROM achievement_play_event_log WHERE profile_key=$1 AND ($2::bigint IS NULL OR played_at >= $2) AND ($3::bigint IS NULL OR played_at < $3) ORDER BY played_at DESC,source_sequence DESC,event_key DESC`,[k,from??null,to??null]);return r.map(x=>({...x,playedAt:Number(x.playedAt),capturedAt:Number(x.capturedAt),sourceSequence:Number(x.sourceSequence),isBaseline:Number(x.isBaseline),isMeaningful:Number(x.isMeaningful),scoreGain:Number(x.scoreGain),levelConstant:x.levelConstant==null?null:Number(x.levelConstant),achievementBefore:Number(x.achievementBefore??0),ratingGain:Math.max(0,Number(x.ratingGain)||0)}));}
   /** profileKeys 를 주면 그 키들의 성과를 합쳐 본다(maishift 키와 캐롤봇 친구 코드 키). 없으면 세션의 친구 코드로 찾는다(예전 방식). */

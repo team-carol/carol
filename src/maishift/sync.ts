@@ -1,7 +1,7 @@
 /**
  * maishift 전체 기록을 새로 받았을 때(업로드 시각이 바뀌었거나 처음 받았을 때) 캐롤봇 쪽 파생 데이터를 갱신한다.
  * - 성과: chart_clears(직전 기록)와 비교해 오른 보면만 이벤트로 남긴다. 비교 기준이 없으면(첫 비교) 기준만 채운다.
- *   플레이 시각은 캐롤봇 북마클릿이 모은 최근 플레이 기록에서 같은 보면을 찾아 붙인다(없으면 업로드 시각).
+ *   플레이 시각은 캐롤봇 북마클릿이 모은 최근 플레이 기록에서 그 기록을 만든 판을 찾아 붙인다(playOfDiff, 없으면 업로드 시각).
  *   레이팅 상승분(+N)은 전체 기록으로 계산한다(src/ratingGain.ts) — 플레이 시각 순서대로 나눈다.
  * - 목표 진행률.
  * chart_clears 비교는 DB 기준이라 같은 기록을 다시 받아도 이벤트가 두 번 생기지 않는다.
@@ -17,6 +17,8 @@ import {
 import { hasValidRecordDate, recordPlayedAt, koreaPlayDayKey } from "../achievements";
 import { evaluateGoal, GOAL_KINDS, type GoalKind } from "../goals";
 import { noteFortuneClears, clearEventsOf } from "../fortuneClears";
+import { fcRank, syncRank } from "../marks";
+import type { ChartClearDiff } from "../storage/types";
 
 export interface MaishiftUpdate {
   link: MaishiftLink;
@@ -29,6 +31,11 @@ export interface MaishiftUpdate {
   uploadedAt: number;
 }
 
+/** 플레이를 찾지 못해 maishift 업로드 시각으로 남기는 성과의 ID. "clear:" 로 시작하면 /성과 가 업로드 시각으로 적는다. */
+export function uploadEventId(chartKey: string, achievementVal: number, uploadedAt: number): string {
+  return `clear:${chartKey}:${achievementVal.toFixed(4)}:${uploadedAt}`;
+}
+
 /** 캐롤봇 북마클릿이 저장한 최근 플레이 기록(플레이 시각·상세 포함). recent_json = { recent, history }. */
 function playHistoryOf(recentJson: string | undefined): PlayRecord[] {
   try {
@@ -37,6 +44,29 @@ function playHistoryOf(recentJson: string | undefined): PlayRecord[] {
   } catch {
     return [];
   }
+}
+
+const EPS = 0.00005;
+
+/**
+ * 이 기록 변화를 만든 판을 캐롤봇 최근 플레이 기록(그 보면의 판들)에서 찾는다. 없으면 undefined — 성과는 maishift 업로드 시각으로 남는다.
+ * 최근 플레이 기록은 추가 북마클릿을 마지막으로 실행했을 때의 50판이다. 그 뒤 maishift 만 갱신했으면 예전 판들뿐이라,
+ * 그 변화를 실제로 만들 수 있는 판만 고른다:
+ * - 달성률이 올랐으면 달성률이 새 기록과 같은 판.
+ * - 달성률은 그대로고 FC/AP·싱크 마크만 생겼으면 그 마크가 붙은 판(maishift 는 달성률과 마크를 따로 가장 좋은 값으로 둔다).
+ * 같은 보면의 다른 판으로 대신하지 않는다. 2.9.2 까지는 못 찾으면 그 보면에서 달성률이 가장 높은 판을 골랐는데, 예전 판이면
+ * 성과가 그 판의 날짜로 남고, 그 판으로 이미 남긴 성과가 있으면 플레이 ID 가 겹쳐 새 성과가 통째로 빠졌다
+ * (이미 그렇게 남은 것은 src/achievementRepair.ts 가 바로잡는다).
+ */
+export function playOfDiff(d: ChartClearDiff, candidates: readonly PlayRecord[]): PlayRecord | undefined {
+  const scoreRose = d.achievementVal > d.achievementBefore + EPS;
+  const made = (r: PlayRecord): boolean => scoreRose
+    ? Math.abs(r.achievementVal - d.achievementVal) < EPS
+    : (d.fcImproved && fcRank(r.fc) === fcRank(d.fc)) || (d.syncImproved && syncRank(r.sync) === syncRank(d.sync));
+  // 같은 결과를 여러 번 냈으면 처음 낸 판.
+  return candidates
+    .filter((r) => hasValidRecordDate(r.date) && made(r))
+    .reduce<PlayRecord | undefined>((first, r) => (!first || recordPlayedAt(r.date) < recordPlayedAt(first.date) ? r : first), undefined);
 }
 
 async function applyForUser(u: MaishiftUpdate, discordUserId: string, profileKey: string): Promise<void> {
@@ -60,11 +90,9 @@ async function applyForUser(u: MaishiftUpdate, discordUserId: string, profileKey
     }
     const byChart = new Map(u.records.map((r) => [chartKey(r), r]));
     const matched = diffs.map((d, idx) => {
-      const candidates = historyByChart.get(d.chartKey) ?? [];
-      const match = candidates.find((r) => Math.abs(r.achievementVal - d.achievementVal) < 0.00005)
-        ?? candidates.reduce<PlayRecord | undefined>((best, r) => (!best || r.achievementVal > best.achievementVal ? r : best), undefined);
+      const match = playOfDiff(d, historyByChart.get(d.chartKey) ?? []);
       // 최근 플레이에서 못 찾으면 maishift 업로드 시각을 플레이 시각으로 쓴다.
-      const playedAt = match && hasValidRecordDate(match.date) ? recordPlayedAt(match.date) : u.uploadedAt;
+      const playedAt = match ? recordPlayedAt(match.date) : u.uploadedAt;
       return { d, idx, match, playedAt };
     });
     const server = u.link.server;
@@ -78,7 +106,7 @@ async function applyForUser(u: MaishiftUpdate, discordUserId: string, profileKey
       const source = byChart.get(d.chartKey)!;
       return {
         profileKey,
-        sourcePlayId: match?.detailIdx ?? `clear:${d.chartKey}:${d.achievementVal.toFixed(4)}:${u.uploadedAt}`,
+        sourcePlayId: match?.detailIdx || uploadEventId(d.chartKey, d.achievementVal, u.uploadedAt),
         chartKey: d.chartKey, playedAt, sourceSequence: idx, capturedAt: now,
         recordJson: JSON.stringify(match ?? source), achievementVal: d.achievementVal, achievementBefore: d.achievementBefore,
         // 이번에 새로 얻은 마크만 기록한다. 달성률만 오른 날엔 예전 FC/FS 를 붙이지 않음.
