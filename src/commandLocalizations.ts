@@ -92,7 +92,7 @@ export const COMMAND_L10N: Record<string, CommandL10n> = {
   },
   성과: {
     name: ["results", "成果"],
-    description: ["Daily results (the day starts at 04:00 KST)", "日ごとの成果（04:00 KST 区切り）"],
+    description: ["Daily results (the day starts at 01:00 KST)", "日ごとの成果（01:00 KST 区切り）"],
     options: {
       유저: USER,
       날짜: {

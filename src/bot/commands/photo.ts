@@ -4,7 +4,7 @@ import {
   ModalBuilder, TextInputBuilder, TextInputStyle,
   type ButtonInteraction, type StringSelectMenuInteraction, type UserSelectMenuInteraction, type ModalSubmitInteraction,
 } from "discord.js";
-import { getCachedProfile, getUserFriendCode, getMaishiftLink, getAchievementPlayEventLog, achievementProfileKeys } from "../../storage";
+import { getCachedProfile, getUserFriendCode, getMaishiftLink } from "../../storage";
 import { maishiftFutureVersion, getMaishiftUploadDays } from "../../maishift";
 import { PENDING_FEATURES } from "../../maishift/features";
 import { koreaPlayDayKey } from "../../achievements";
@@ -50,7 +50,6 @@ const DATE_INPUT = "input";
 const DATE_NOW = "now";
 /** 선택 메뉴 항목은 25개까지. 날짜 목록은 첫 항목(최신·오늘)·직접 입력·지금 고른 날짜 몫을 빼고 이만큼. */
 const MAX_DAYS = 22;
-const ACHIEVEMENT_DAYS_LOOKBACK_MS = 180 * 24 * 60 * 60 * 1000;
 
 interface Selection { kind: Kind; o1: string; o2: string }
 const DEFAULT: Selection = { kind: "profile", o1: "", o2: "" };
@@ -67,14 +66,6 @@ function ratingTypeLabel(rtype: string): string {
   return isGameId(rtype) ? msg("photo.ratingType.game", { game: GAMES[rtype].label }) : rtype;
 }
 
-/** 그 유저의 성과가 있는 날(오전 4시 기준, 최근 순). 성과 화면처럼 의미 있는 기록만 본다. */
-async function achievementDays(userId: string): Promise<string[]> {
-  const keys = await achievementProfileKeys(userId);
-  const from = Date.now() - ACHIEVEMENT_DAYS_LOOKBACK_MS;
-  const events = (await Promise.all(keys.map((k) => getAchievementPlayEventLog(k, from)))).flat()
-    .filter((e: { isBaseline: number; isMeaningful: number }) => e.isBaseline === 0 && e.isMeaningful === 1);
-  return [...new Set(events.map((e: { playedAt: number }) => koreaPlayDayKey(new Date(e.playedAt))))].sort().reverse();
-}
 
 type OptionRow = { heading: string; slot: "o1" | "o2"; options: { label: string; value: string }[]; value: string };
 
@@ -124,9 +115,10 @@ async function buildMenu(targetId: string, ownerId: string, wanted: Selection = 
       if (!(HISTORY_PERIODS as readonly string[]).includes(sel.o1)) sel.o1 = "all";
       rows.push({ heading: msg("photo.periodHeading"), slot: "o1", value: sel.o1, options: HISTORY_PERIODS.map((p) => ({ label: msg(`history.period.${p}`), value: p })) });
     } else if (sel.kind === "achievement") {
-      // 다른 사람의 성과는 maishift 이전 기록을 공개했을 때만 보이므로 날짜 목록도 그때만.
-      if (self || cached.maishiftPastPublic !== false) {
-        const days = await achievementDays(targetId).catch(() => [] as string[]);
+      // 성과는 maishift 이전 기록을 견줘 만든다(src/dailyAchievements.ts). 날짜 목록은 업로드한 날이고, 이전 기록을
+      // 공개했을 때만 나온다(비공개면 /성과 가 공개해 달라고 안내한다).
+      const days = link ? await getMaishiftUploadDays(link).catch(() => null) : null;
+      if (days) {
         const today = koreaPlayDayKey(new Date());
         if (!isDay(sel.o1) || sel.o1 === today) sel.o1 = "";
         rows.push(dateRow(msg("photo.dateHeading"), "o1", msg("photo.dateToday"), days.filter((d) => d !== today), sel.o1));

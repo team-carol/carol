@@ -6,6 +6,7 @@ import { mergeCircle, type SharedCircle } from "../circleShare";
 import type * as Db from "./types";
 import { calcSongRating, getConstant, levelToNumber } from "../constants";
 import { fcRank, syncRank } from "../marks";
+import { isShownAchievement, shownMarks } from "../achievements";
 
 pgTypes.setTypeParser(20, (value) => Number(value));
 
@@ -259,6 +260,10 @@ CREATE INDEX IF NOT EXISTS idx_user_goals_owner ON user_goals(discord_user_id, c
   // dm_sent 는 DM 이 실제로 갔는지(막혔으면 0).
   [39, `ALTER TABLE guild_welcomes DROP COLUMN IF EXISTS follow_channel_id, DROP COLUMN IF EXISTS follow_webhook_id, DROP COLUMN IF EXISTS created_channel_id;
   CREATE TABLE IF NOT EXISTS user_welcomes (discord_user_id text PRIMARY KEY, welcomed_at bigint NOT NULL, dm_sent integer NOT NULL DEFAULT 0);`],
+  // maishift 업로드마다의 레이팅·누적 플레이 횟수. maishift API 의 업로드 목록에는 플레이 횟수가 없어 캐롤봇이 기록을 반영할 때
+  // 적어 둔다(src/maishift/sync.ts). /성과 카드의 "사용한 코인"(그날 오른 플레이 횟수)과 그날 레이팅 변화가 읽는다.
+  // 키는 maishift 키(ms:<서버>:<아이디>) — 그 아이디를 연동한 사람이 남지 않으면 지운다(unlinkMaishift).
+  [40, `CREATE TABLE IF NOT EXISTS maishift_uploads (profile_key text NOT NULL, uploaded_at bigint NOT NULL, rating integer NOT NULL DEFAULT 0, play_total integer, PRIMARY KEY(profile_key, uploaded_at));`],
 ];
 
 export interface MainotesSongRow { id:string; title:string; artist:string; bpm:string; genre:string; version:string; type:string }
@@ -310,6 +315,16 @@ export class PostgresStorage {
   /** 비교 기준(직전 기록)을 다른 프로필 키로 복사한다(있는 보면은 그대로). maishift 키 → 캐롤봇 친구 코드 키로 바뀔 때. */
   async copyChartClears(from:string,to:string){const r=await this.pool.query("INSERT INTO chart_clears(profile_key,chart_key,achievement_val,fc,sync,updated_at) SELECT $2,chart_key,achievement_val,fc,sync,updated_at FROM chart_clears WHERE profile_key=$1 ON CONFLICT(profile_key,chart_key) DO NOTHING",[from,to]);return r.rowCount??0;}
   /** 보면별 비교 기준(지금까지의 가장 좋은 기록). */
+  // maishift 업로드 하나의 레이팅·누적 플레이 횟수를 적는다(같은 업로드는 덮어쓴다). 400일 지난 것은 지운다.
+  async noteMaishiftUpload(profileKey:string,uploadedAt:number,rating:number,playTotal:number|null):Promise<void>{
+    await this.q("INSERT INTO maishift_uploads(profile_key,uploaded_at,rating,play_total) VALUES($1,$2,$3,$4) ON CONFLICT(profile_key,uploaded_at) DO UPDATE SET rating=excluded.rating,play_total=COALESCE(excluded.play_total,maishift_uploads.play_total)",[profileKey,uploadedAt,Math.round(rating),playTotal]);
+    await this.q("DELETE FROM maishift_uploads WHERE profile_key=$1 AND uploaded_at<$2",[profileKey,uploadedAt-400*86400000]);
+  }
+  /** before: from 보다 앞선 마지막 업로드, last: to 보다 앞선 마지막 업로드(그 사이에 업로드가 없으면 before 와 같다). 적어 둔 것이 없으면 null. */
+  async getMaishiftUploadEdges(profileKey:string,from:number,to:number):Promise<{before:Db.MaishiftUploadNote|null;last:Db.MaishiftUploadNote|null}>{
+    const row=async(t:number):Promise<Db.MaishiftUploadNote|null>=>{const r=await this.q<any>("SELECT uploaded_at AS at,rating,play_total AS \"playTotal\" FROM maishift_uploads WHERE profile_key=$1 AND uploaded_at<$2 ORDER BY uploaded_at DESC LIMIT 1",[profileKey,t]);return r[0]?{at:Number(r[0].at),rating:Number(r[0].rating),playTotal:r[0].playTotal==null?null:Number(r[0].playTotal)}:null;};
+    return {before:await row(from),last:await row(to)};
+  }
   async getChartClears(profileKey:string):Promise<{chartKey:string;achievementVal:number;fc:string}[]>{const r=await this.q<any>(`SELECT chart_key AS "chartKey",achievement_val AS "achievementVal",fc FROM chart_clears WHERE profile_key=$1`,[profileKey]);return r.map((x:any)=>({chartKey:x.chartKey,achievementVal:Number(x.achievementVal),fc:x.fc||""}));}
   async hasChartClears(profileKey:string){const r=await this.q<any>("SELECT 1 FROM chart_clears WHERE profile_key=$1 LIMIT 1",[profileKey]);return r.length>0;}
   async upsertChartClears(profileKey:string, records:readonly Db.ChartClearInput[]):Promise<Db.ChartClearDiff[]>{
@@ -379,17 +394,11 @@ SELECT u.chart_key AS "chartKey",u.achievement_val AS "achievementVal",u.fc,u.sy
     }
     return filled;
   }
-  // 다른 판의 날짜로 남은 성과를 maishift 업로드 시각으로 옮긴다(src/achievementRepair.ts). 플레이 ID 도 업로드 기준
-  // ("clear:…")으로 바꿔 /성과 가 업로드 시각으로 적게 한다. 같은 ID 의 성과가 이미 있으면 그대로 둔다.
-  async moveAchievementEventToUpload(profileKey:string,eventKey:string,playedAt:number,sourcePlayId:string,achievementText:string):Promise<boolean>{
-    const r=await this.pool.query("UPDATE achievement_play_event_log SET played_at=$3,source_play_id=$4,event_key=$5,achievement_text=$6 WHERE profile_key=$1 AND event_key=$2 AND NOT EXISTS (SELECT 1 FROM achievement_play_event_log WHERE profile_key=$1 AND event_key<>$2 AND (source_play_id=$4 OR event_key=$5))",[profileKey,eventKey,playedAt,sourcePlayId,hash(`${profileKey}\x1f${sourcePlayId}`),achievementText]);
-    return (r.rowCount??0)>0;
-  }
   async getAchievementPlayEventLog(k:string,from?:number,to?:number){const r=await this.q<any>(`SELECT event_key AS "eventKey",profile_key AS "profileKey",source_play_id AS "sourcePlayId",chart_key AS "chartKey",is_baseline AS "isBaseline",played_at AS "playedAt",source_sequence AS "sourceSequence",captured_at AS "capturedAt",source_kind AS "sourceKind",achievement_val AS "achievementVal",fc,sync,rating_up AS "ratingUp",title,diff,level,music_kind AS "musicKind",achievement_text AS "achievementText",record_json AS "recordJson",payload_hash AS "payloadHash",score_gain AS "scoreGain",is_meaningful AS "isMeaningful",level_constant AS "levelConstant",achievement_before AS "achievementBefore",rating_gain AS "ratingGain" FROM achievement_play_event_log WHERE profile_key=$1 AND ($2::bigint IS NULL OR played_at >= $2) AND ($3::bigint IS NULL OR played_at < $3) ORDER BY played_at DESC,source_sequence DESC,event_key DESC`,[k,from??null,to??null]);return r.map(x=>({...x,playedAt:Number(x.playedAt),capturedAt:Number(x.capturedAt),sourceSequence:Number(x.sourceSequence),isBaseline:Number(x.isBaseline),isMeaningful:Number(x.isMeaningful),scoreGain:Number(x.scoreGain),levelConstant:x.levelConstant==null?null:Number(x.levelConstant),achievementBefore:Number(x.achievementBefore??0),ratingGain:Math.max(0,Number(x.ratingGain)||0)}));}
   /** profileKeys 를 주면 그 키들의 성과를 합쳐 본다(maishift 키와 캐롤봇 친구 코드 키). 없으면 세션의 친구 코드로 찾는다(예전 방식). */
-  async getDailyAchievementSummaries(discordUserId:string,from:number,to:number,profileKeys?:readonly string[]){let keys=[...new Set(profileKeys??[])].filter(Boolean);if(!keys.length){const session=await this.q<any>("SELECT friend_code,default_server FROM sessions WHERE discord_user_id=$1",[discordUserId]);const stored=session[0]?.friend_code;keys=[stored?(/^(?:intl|jp):/.test(stored)?stored:`${session[0]?.default_server==='jp'?'jp':'intl'}:${stored}`):discordUserId];}const threshold=await this.getAchievementMinimum(discordUserId);const events=(await Promise.all(keys.map(k=>this.getAchievementPlayEventLog(k,from,to)))).flat().sort((a:any,b:any)=>b.playedAt-a.playedAt||b.sourceSequence-a.sourceSequence||(a.eventKey<b.eventKey?1:a.eventKey>b.eventKey?-1:0));// 하루에 보면마다 가장 늦은 성과 하나. 재AP(ap_repeat)는 기록 갱신 성과와 따로 센다(같은 날 둘 다 보이게).
+  async getDailyAchievementSummaries(discordUserId:string,from:number,to:number,profileKeys?:readonly string[]){let keys=[...new Set(profileKeys??[])].filter(Boolean);if(!keys.length){const session=await this.q<any>("SELECT friend_code,default_server FROM sessions WHERE discord_user_id=$1",[discordUserId]);const stored=session[0]?.friend_code;keys=[stored?(/^(?:intl|jp):/.test(stored)?stored:`${session[0]?.default_server==='jp'?'jp':'intl'}:${stored}`):discordUserId];}const threshold=await this.getAchievementMinimum(discordUserId);const events=(await Promise.all(keys.map(k=>this.getAchievementPlayEventLog(k,from,to)))).flat().sort((a:any,b:any)=>b.playedAt-a.playedAt||b.sourceSequence-a.sourceSequence||(a.eventKey<b.eventKey?1:a.eventKey>b.eventKey?-1:0));// 하루에 보면마다 가장 늦은 성과 하나. 올릴 성과와 적는 마크는 achievements.ts(isShownAchievement·shownMarks)가 정한다. 재AP(ap_repeat)는 기록 갱신 성과와 따로 센다(같은 날 둘 다 보이게).
     const isRepeat=(e:any)=>e.sourceKind==='ap_repeat';
-    return events.filter((x:any)=>x.isBaseline===0&&x.isMeaningful===1).reduce((a:any[],x:any)=>{const old=a.find(y=>y.chartKey===x.chartKey&&isRepeat(y)===isRepeat(x));if(!old&&(x.achievementVal>=threshold||fcRank(x.fc)>0||syncRank(x.sync)>=2))a.push({...x,achievementGain:Math.max(0,Number(x.achievementVal)-Number(x.achievementBefore??0)),achievementAfter:Number(x.achievementVal),ratingGain:Math.max(0,Number(x.ratingGain)||0)});return a;},[]);}
+    return events.filter((x:any)=>x.isBaseline===0&&x.isMeaningful===1).reduce((a:any[],x:any)=>{const old=a.find(y=>y.chartKey===x.chartKey&&isRepeat(y)===isRepeat(x));if(!old&&isShownAchievement(x,threshold))a.push({...x,...shownMarks(x.fc,x.sync),achievementGain:Math.max(0,Number(x.achievementVal)-Number(x.achievementBefore??0)),achievementAfter:Number(x.achievementVal),ratingGain:Math.max(0,Number(x.ratingGain)||0)});return a;},[]);}
   // 성과 로그의 보유 범위. 과거 레이팅표 역산이 가능한 하한을 안내할 때 쓴다.
   async getAchievementLogRange(profileKey:string){
     const r=await this.q<any>(`SELECT MIN(played_at) AS "first",MAX(played_at) AS "last",COUNT(*)::int AS "count" FROM achievement_play_event_log WHERE profile_key=$1`,[profileKey]);
@@ -655,6 +664,7 @@ SELECT u.chart_key AS "chartKey",u.achievement_val AS "achievementVal",u.fc,u.sy
         await c.query("DELETE FROM achievement_play_event_log WHERE profile_key=$1",[ms]);
         await c.query("DELETE FROM achievement_play_event_log_state WHERE profile_key=$1",[ms]);
         await c.query("DELETE FROM maishift_rating_cards WHERE profile_key=$1",[ms]);
+        await c.query("DELETE FROM maishift_uploads WHERE profile_key=$1",[ms]);
       }
       const carolKeys=[s.rows[0]?.intl,s.rows[0]?.jp].filter((k:string)=>!!k);
       for(const key of carolKeys) await c.query("DELETE FROM achievement_play_event_log WHERE profile_key=$1 AND source_kind='maishift'",[key]);

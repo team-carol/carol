@@ -12,7 +12,7 @@ import { saveRepeatApEvents } from "../apRepeat";
 import { isNewSong } from "../constants";
 import {
   getMaishiftUsers, getStoredProfile, hasChartClears, copyChartClears, upsertChartClears, saveAchievementPlayEventLogBatch,
-  listGoals, updateGoalProgress, maishiftProfileKey, achievementProfileKeys, type MaishiftLink,
+  listGoals, updateGoalProgress, maishiftProfileKey, achievementProfileKeys, noteMaishiftUpload, type MaishiftLink,
 } from "../storage";
 import { hasValidRecordDate, recordPlayedAt, koreaPlayDayKey } from "../achievements";
 import { evaluateGoal, GOAL_KINDS, type GoalKind } from "../goals";
@@ -29,6 +29,8 @@ export interface MaishiftUpdate {
   rating: number;
   /** maishift 업로드 시각 */
   uploadedAt: number;
+  /** 그때의 누적 플레이 횟수(프로필에 없으면 null) */
+  playTotal: number | null;
 }
 
 /** 플레이를 찾지 못해 maishift 업로드 시각으로 남기는 성과의 ID. "clear:" 로 시작하면 /성과 가 업로드 시각으로 적는다. */
@@ -55,8 +57,8 @@ const EPS = 0.00005;
  * - 달성률이 올랐으면 달성률이 새 기록과 같은 판.
  * - 달성률은 그대로고 FC/AP·싱크 마크만 생겼으면 그 마크가 붙은 판(maishift 는 달성률과 마크를 따로 가장 좋은 값으로 둔다).
  * 같은 보면의 다른 판으로 대신하지 않는다. 2.9.2 까지는 못 찾으면 그 보면에서 달성률이 가장 높은 판을 골랐는데, 예전 판이면
- * 성과가 그 판의 날짜로 남고, 그 판으로 이미 남긴 성과가 있으면 플레이 ID 가 겹쳐 새 성과가 통째로 빠졌다
- * (이미 그렇게 남은 것은 src/achievementRepair.ts 가 바로잡는다).
+ * 성과가 그 판의 날짜로 남고, 그 판으로 이미 남긴 성과가 있으면 플레이 ID 가 겹쳐 새 성과가 통째로 빠졌다.
+ * /성과 도 그날의 성과에 플레이 시각을 붙일 때 이 함수를 쓴다(src/dailyAchievements.ts).
  */
 export function playOfDiff(d: ChartClearDiff, candidates: readonly PlayRecord[]): PlayRecord | undefined {
   const scoreRose = d.achievementVal > d.achievementBefore + EPS;
@@ -156,6 +158,9 @@ async function applyForUser(u: MaishiftUpdate, discordUserId: string, profileKey
 
 /** 이 maishift 아이디를 연동한 모든 사용자에게 반영한다. 실패해도 프로필 조회에는 영향이 없게 호출부에서 잡는다. */
 export async function applyMaishiftUpdate(u: MaishiftUpdate): Promise<void> {
+  // 업로드마다의 레이팅·누적 플레이 횟수(/성과 카드의 "사용한 코인"·그날 레이팅 변화용). maishift 업로드 목록에는 플레이 횟수가 없다.
+  await noteMaishiftUpload(maishiftProfileKey(u.link), u.uploadedAt, u.rating, u.playTotal)
+    .catch((e) => console.error(`[maishift] ${u.link.handle} 업로드 기록 실패:`, e));
   for (const user of await getMaishiftUsers(u.link.handle, u.link.server)) {
     try {
       await applyForUser(u, user.discordUserId, user.profileKey || maishiftProfileKey(u.link));

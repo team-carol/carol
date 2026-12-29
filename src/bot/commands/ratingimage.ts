@@ -90,7 +90,7 @@ export async function show(interaction: RepliableInteraction, targetId: string, 
   let notice: string | undefined;
   let futureVersion: string | undefined;
   if (dateOpt) {
-    // 과거 날짜: 그날(오전 4시 기준 하루)이 끝나기 전 마지막 maishift 업로드의 레이팅표.
+    // 과거 날짜: 그날(/성과 와 같은 하루)이 끝나기 전 마지막 maishift 업로드의 레이팅표.
     const link = await getMaishiftLink(userId);
     let failure: string | null = null;
     const result = link ? await getMaishiftSnapshot(link, koreaPlayDayRange(dateOpt).to).catch((e) => {
