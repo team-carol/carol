@@ -9,6 +9,7 @@ import { msg } from "../../messages";
 import { withTarget } from "../utils/targetLine";
 import { notRegisteredNotice } from "../utils/notRegistered";
 import { AP_REPEAT_KIND } from "../../apRepeat";
+import { repairAchievementsWithin } from "../../achievementRepair";
 
 export const data = new SlashCommandBuilder()
   .setName("성과")
@@ -68,6 +69,8 @@ export async function show(interaction: RepliableInteraction, targetId: string, 
     const link = await getMaishiftLink(userId);
     if (link) {
       await settleMaishiftRecords(link);
+      // 2.9.2 까지의 매칭으로 다른 날에 남았거나 빠진 성과가 있으면 먼저 바로잡는다(src/achievementRepair.ts).
+      await repairAchievementsWithin(userId, link);
       cached = (friendCode ? await getCachedProfile(friendCode) : null) ?? cached;
     }
     // 캐롤봇 추가 북마클릿을 실행하지 않았으면 플레이 시각을 모른다(추가 북마클릿이 모은 DX NET 최근 플레이 기록에서만 온다)
