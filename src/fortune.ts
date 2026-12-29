@@ -7,7 +7,7 @@
  *   무지개 3~4성 13~14.5 · 무지개(극) 1~2성 13~14+ · 무지개(극) 3~4성 13~15)으로 정했다가, 2026-12-08 무지개·무지개(극)을 하나씩으로
  *   합치고 동 미만을 동에 넣어 6구간이 됐다: 동(0~) 11.0~12.9 · 은 12.6~13.5 · 금·백금 13.0~13.9 · 무지개 13.0~14.5 · 무지개(극) 13.0~15.0.
  *   무지개·무지개(극)은 합치기 전 레벨대를 모두 덮게 잡았고, 동은 사용자가 11~12+ 로 정했다.
- * - 같은 날 같은 구간은 모두에게 같다(날짜 시드). 날짜는 /성과 와 같이 KST 04:00 에 바뀐다(achievements.ts koreaPlayDayKey).
+ * - 같은 날 같은 구간은 모두에게 같다(날짜 시드). 날짜는 /성과 와 같은 시각에 바뀐다(achievements.ts koreaPlayDayKey — 2026-12-30 부터 KST 01:00, 그 전 날짜는 04:00).
  * - 같은 날 구간끼리 같은 곡(ST/DX 를 가리지 않고 제목)은 나오지 않고, 전날 나온 보면은 되도록 피한다.
  * - 운세는 같은 날 같은 구간이면 모두 같다(오하아사의 별자리처럼, 날짜·구간 시드). 곡 배정과 따로 계산하므로 저장하지 않는다.
  *   조심할 것은 행운의 곡의 특징이다(chartCaution — 2026-12-08 사용자 요청). 곡이 구간마다 같으니 이것도 같다.
@@ -20,6 +20,7 @@ import { msg, type MessageKey } from "./messages";
 import type { Chart, ChartStats } from "./simai/types";
 import { TAG_GROUP_RECOMMEND, TAG_GROUP_TREND } from "./mainotes/tagNames";
 import { DEFAULT_FORTUNE_TEXTS, type FortuneTextKind, type FortuneTextPools } from "./fortuneTextDefaults";
+import { koreaPlayDayKey } from "./achievements";
 
 /** 운세 후보 전체 상수 범위(모든 구간의 레벨대를 합친 것). */
 export const FORTUNE_MIN_CONSTANT = 11.0;
@@ -121,11 +122,11 @@ export interface DailyFortune {
 }
 
 /**
- * 운세 날짜 "YYYY-MM-DD". /성과 의 하루(achievements.ts koreaPlayDayKey)와 같게 KST 04:00 에 바뀐다
+ * 운세 날짜 "YYYY-MM-DD". /성과 의 하루(achievements.ts koreaPlayDayKey)와 같은 시각에 바뀐다
  * — "행운의 곡에서 오늘 낸 성과"를 견줄 때 두 날짜가 어긋나지 않게.
  */
 export function fortuneDay(date: Date = new Date()): string {
-  return new Date(date.getTime() + 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return koreaPlayDayKey(date);
 }
 
 /** "2026년 12월 7일 월요일". */

@@ -27,6 +27,8 @@ export interface AchievementPlayEventInput { profileKey:string; discordUserId?:s
 export interface AchievementPlayEventLogInput { profileKey:string; sourcePlayId?:string; playedAt:number; chartKey:string; sourceSequence:number; capturedAt?:number; recordJson:string; achievementVal:number; achievementBefore:number; fc:string; sync:string; ratingUp?:number|null; title:string; diff:string; level:string; musicKind:string; achievementText:string; levelConstant?:number|null; /** 성과를 만든 출처. maishift 기록 비교로 만든 성과는 "maishift"(연동 해제 때 지운다). 없으면 "clear_diff". */ sourceKind?:string; }
 export interface AchievementPlayEventLogRecord extends AchievementPlayEventLogInput { eventKey:string; payloadHash:string; scoreGain?:number; isMeaningful?:boolean; levelConstant?:number|null; ratingGain?:number; }
 export interface DailyAchievementSummary extends AchievementPlayEventLogRecord { achievementGain: number; achievementAfter:number; ratingGain:number; levelConstant?:number|null; }
+/** maishift 업로드 하나에서 적어 둔 값. playTotal: 누적 플레이 횟수(프로필에 없었으면 null). */
+export interface MaishiftUploadNote { at:number; rating:number; playTotal:number|null; }
 export interface ChartClearInput { chartKey:string; achievementVal:number; fc:string; sync:string; }
 // fcImproved/syncImproved: 이번 동기화에서 콤보/싱크 등급이 실제로 올라갔는지.
 // 성과 이벤트에 "이미 갖고 있던" 마크(예: 달성률만 오른 날의 예전 FS)를 붙이지 않기 위함.

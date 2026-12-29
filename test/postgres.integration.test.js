@@ -112,8 +112,8 @@ test("chart_clears diff → 이벤트 로그 → 일일 성과 요약", async ()
     await db.pool.query("INSERT INTO sessions(discord_user_id,friend_code,default_server) VALUES ('disc-1','diffuser','intl')");
     await db.setAchievementMinimum("disc-1", 90);
     const day1 = await db.getDailyAchievementSummaries("disc-1", DAY0, DAY0 + DAY);
-    // A(95≥90), C(AP 마크), E(FS) 통과 · F(50, 마크 없음) 탈락
-    assert.deepEqual(day1.map((x) => x.chartKey).sort(), ["A|DX|MASTER", "C|DX|MASTER", "E|DX|MASTER"]);
+    // A(95≥90), C(AP 마크) 통과 · E(60, FS 는 /성과 에 적는 마크가 아니다)·F(50, 마크 없음) 탈락
+    assert.deepEqual(day1.map((x) => x.chartKey).sort(), ["A|DX|MASTER", "C|DX|MASTER"]);
     assert.equal(day1.find((x) => x.chartKey === "A|DX|MASTER").achievementGain, 5);
     assert.equal(day1.find((x) => x.chartKey === "A|DX|MASTER").achievementAfter, 95);
     assert.equal(day1.find((x) => x.chartKey === "C|DX|MASTER").achievementGain, 0);
@@ -121,16 +121,18 @@ test("chart_clears diff → 이벤트 로그 → 일일 성과 요약", async ()
     // 다음 플레이데이엔 G 하나
     assert.deepEqual((await db.getDailyAchievementSummaries("disc-1", DAY0 + DAY, DAY0 + 2 * DAY)).map((x) => x.chartKey), ["G|DX|MASTER"]);
 
-    // 임계값이 "순수 달성률" 항목을 거른다: 96으로 올리면 A(마크 없음)는 빠지고 C·E만 남음
+    // 임계값이 "순수 달성률" 항목을 거른다: 96으로 올리면 A(마크 없음)는 빠지고 C(AP)만 남음
     await db.setAchievementMinimum("disc-1", 96);
-    assert.deepEqual((await db.getDailyAchievementSummaries("disc-1", DAY0, DAY0 + DAY)).map((x) => x.chartKey).sort(), ["C|DX|MASTER", "E|DX|MASTER"]);
+    assert.deepEqual((await db.getDailyAchievementSummaries("disc-1", DAY0, DAY0 + DAY)).map((x) => x.chartKey).sort(), ["C|DX|MASTER"]);
 
     // 채보별 dedup: played_at 가 가장 늦은 이벤트가 그 채보를 대표
     await db.saveAchievementPlayEventLogBatch([ev("6", "C|DX|MASTER", 82, 80, DAY0 + 100, { fc: "AP", sync: "FS+" })]);
     await db.setAchievementMinimum("disc-1", 90);
     const dedup = await db.getDailyAchievementSummaries("disc-1", DAY0, DAY0 + DAY);
     assert.equal(dedup.filter((x) => x.chartKey === "C|DX|MASTER").length, 1);
-    assert.equal(dedup.find((x) => x.chartKey === "C|DX|MASTER").sync, "FS+"); // 나중 이벤트
+    // 나중 이벤트가 대표. 적는 마크는 AP·AP+·FDX·FDX+ 뿐이라 FS+ 는 빠진다.
+    assert.equal(dedup.find((x) => x.chartKey === "C|DX|MASTER").fc, "AP");
+    assert.equal(dedup.find((x) => x.chartKey === "C|DX|MASTER").sync, "");
     assert.equal(dedup.find((x) => x.chartKey === "C|DX|MASTER").achievementAfter, 82);
     assert.equal(dedup.find((x) => x.chartKey === "C|DX|MASTER").achievementGain, 2);
 

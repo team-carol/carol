@@ -14,7 +14,7 @@ export const MESSAGES = {
   // maishift 공식 API 에 엔드포인트가 아직 없어 꺼 둔 기능(src/maishift/features.ts)
   "common.featurePaused": "이 기능은 maishift 공식 API 지원을 기다리고 있어 잠시 사용할 수 없습니다.",
   // maishift API 이용 한도(앱 전체 분당 120단위)를 넘었을 때
-  "common.rateLimited": "지금 maishift 조회 요청이 많아 처리할 수 없습니다. {minutes}분 뒤에 다시 시도해 주세요.",
+  "common.rateLimited": "현재 maishift 조회 요청이 많아 처리할 수 없습니다. {minutes}분 뒤에 다시 시도해 주세요.",
   "common.selfNotRegistered":
     "maishift 계정이 연동되어 있지 않습니다. `/마이시프트 연동`으로 먼저 연동해 주세요.\n계속해서 해당 메시지가 출력되면 잠시 후 다시 시도해 주세요.",
   "common.selfMaishiftPrivate": "maishift 프로필이 비공개로 설정되어 있습니다.",
@@ -338,6 +338,10 @@ export const MESSAGES = {
 
   // ── /성과 ───────────────────────────────────────────────────────────────
   "achievement.pastPrivate": "{user} 님은 maishift에서 이전 기록을 공개하지 않아 성과를 볼 수 없습니다.",
+  // 성과는 maishift 이전 기록 두 개를 견줘 만들어서, 본인 것도 이전 기록을 공개해야 볼 수 있다
+  "achievement.pastPrivateSelf": "maishift에서 이전 기록 공개 설정이 꺼져 있어 성과를 볼 수 없습니다. maishift 설정에서 이전 기록을 공개해 주세요.",
+  "achievement.noneToday": "오늘의 의미 있는 성과가 없습니다.",
+  "achievement.noneOn": "{day}에 의미 있는 성과가 없습니다.",
   "achievement.renderFailed": "성과 이미지 생성에 실패했습니다.",
   "achievement.loadFailed": "성과 데이터를 불러오지 못했습니다.",
   // 최근 플레이 기록(50곡)에서 찾지 못한 성과 — 동기화 전에 50곡 넘게 플레이한 경우
@@ -829,15 +833,22 @@ export const MESSAGES = {
 
   "achievementCard.eyebrow": "DAILY ACHIEVEMENTS",
   "achievementCard.title": "오늘의 성과",
-  "achievementCard.subtitle": "{day} ✦ 한국시간 오전 4시 기준",
+  // 지난 날짜를 볼 때의 제목
+  "achievementCard.titlePast": "{month}월 {day}일의 성과",
+  // hour: 그날의 하루가 시작하는 시(achievements.ts playDayStartHour — 2026-12-30 부터 1, 그 전 날짜는 4)
+  "achievementCard.subtitle": "{day} ✦ 한국시간 오전 {hour}시 기준",
   "achievementCard.page": "{page}/{total}페이지",
-  "achievementCard.count": "COUNT",
-  "achievementCard.ratingGain": "RATING GAIN",
+  // 제목 오른쪽 그날 레이팅(전 → 후) 아래의 이름표
+  "achievementCard.ratingLabel": "RATING",
+  // 요약 한 줄: "성과 14개", "사용한 코인 9개"(그날 오른 플레이 횟수)
+  "achievementCard.countAchievements": "성과",
+  "achievementCard.countCoins": "사용한 코인",
+  "achievementCard.countUnit": "{n}개",
   "achievementCard.emptyTitle": "오늘의 의미 있는 성과가 없습니다",
-  "achievementCard.emptyBody": "한국시간 오전 4시부터 다음 오전 4시까지의 성과입니다",
+  "achievementCard.emptyBody": "하루는 한국시간 오전 1시에 바뀝니다",
   "achievementCard.ratingUp": "rating +{value}",
-  "achievementCard.rating": "rating {value}",
-  "achievementCard.ratingUnknown": "rating —",
+  // 처음 친 보면은 달성률 증가분 대신 이 말을 적는다
+  "achievementCard.firstRecord": "첫 기록",
   // 그날 /운세 내 구간의 곡에서 낸 성과에 붙는 표시
   "achievementCard.fortune": "행운의 곡",
 

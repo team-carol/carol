@@ -2,7 +2,7 @@
  * /운세 행운의 곡 달성 기록(fortune_clears). 성과가 생기는 곳에서 부른다:
  * maishift 기록 반영(maishift/sync.ts — 기록 갱신·재AP)과 캐롤봇 추가 북마클릿 동기화의 재AP(web/index.ts).
  *
- * 성과의 플레이 날짜(KST 04:00 기준) 운세에서, 그 업로드로 레이팅이 지난 구간(ratingLow→ratingHigh)의 곡에 성과가 있으면
+ * 성과의 플레이 날짜(/성과 와 같은 하루 기준) 운세에서, 그 업로드로 레이팅이 지난 구간(ratingLow→ratingHigh)의 곡에 성과가 있으면
  * 그날 하나를 남긴다. 지난 날은 그날 정해 둔 배정만 본다(없으면 그날 아무도 /운세 를 열지 않은 것). 오늘은 없으면 정한다.
  */
 import { saveFortuneClear } from "./storage";
