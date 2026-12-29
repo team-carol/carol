@@ -4,6 +4,7 @@ import { setExternalTranslations } from "./aliases";
 import { fetchCatalog, setMaishiftVersionNames, versionCode, versionName as msVersionName, type CatalogSong, type RegionVersion, type RegionChartRow } from "./maishift/catalog";
 import type { PlayRecord, MaimaiServer } from "./scraper";
 import { inFortuneRange, type FortuneChart } from "./fortune";
+import { koreaPlayDayKey } from "./achievements";
 
 // 곡·상수 카탈로그는 maishift 곡 목록(국제판 ASIA, 내수판 JAPAN)에서 받는다(예전엔 otoge-db).
 // 하루 한 번만 받아 constants_cache 에 두고 쓴다. 宴(우타게) 보면은 maishift 에 없다.
@@ -85,9 +86,9 @@ const NEW_SONG_WINDOWS_JP: NewSongWindowEntry[] = [
 let windowsIntl: NewSongWindowEntry[] = [];
 let windowsJp: NewSongWindowEntry[] = [];
 
-/** 출시 시각(ms) → play-day(한국 시간 오전 4시 기준 날짜). achievements.ts 의 koreaPlayDayKey 와 같은 계산. */
+/** 출시 시각(ms) → play-day. /성과 와 같은 하루 기준(achievements.ts koreaPlayDayKey). */
 function playDayOf(ms: number): string {
-  return new Date(ms + 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return koreaPlayDayKey(new Date(ms));
 }
 
 function windowsFromVersions(list: RegionVersion[]): NewSongWindowEntry[] {

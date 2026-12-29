@@ -9,7 +9,7 @@ export interface RatingPoint {
   estimated: boolean;
 }
 
-/** today 를 끝으로 하는 n 일(오래된 날부터). 날짜 키는 한국 시간 오전 4시 기준 플레이 날짜. */
+/** today 를 끝으로 하는 n 일(오래된 날부터). 날짜 키는 /성과 와 같은 하루 기준(achievements.ts)의 플레이 날짜. */
 export function recentPlayDays(today: string, n: number): string[] {
   const { from } = koreaPlayDayRange(today);
   const out: string[] = [];

@@ -184,7 +184,7 @@ async function refresh(link: MaishiftLink): Promise<Entry> {
     topJson = JSON.stringify(top);
     clearJson = JSON.stringify(records);
     // 새 기록이 올라왔으면 성과·스냅샷·목표를 갱신한다. 조회는 기다리게 하지 않는다.
-    const job: Promise<void> = applyMaishiftUpdate({ link, records, top, rating: p.rating, uploadedAt: Date.parse(p.syncedAt) || Date.now() })
+    const job: Promise<void> = applyMaishiftUpdate({ link, records, top, rating: p.rating, uploadedAt: Date.parse(p.syncedAt) || Date.now(), playTotal: p.playCount?.total ?? null })
       .catch((e) => console.error(`[maishift] ${link.handle} 기록 반영:`, e))
       .finally(() => { if (applying.get(key) === job) applying.delete(key); });
     applying.set(key, job);
@@ -387,7 +387,7 @@ export function isRegionMissing(link: MaishiftLink): boolean {
 export async function applyCachedRecords(link: MaishiftLink): Promise<void> {
   const e = cache.get(keyOf(link));
   if (!e) return;
-  await applyMaishiftUpdate({ link, records: JSON.parse(e.clearJson), top: JSON.parse(e.topJson), rating: e.rating, uploadedAt: Date.parse(e.updatedAt) || Date.now() });
+  await applyMaishiftUpdate({ link, records: JSON.parse(e.clearJson), top: JSON.parse(e.topJson), rating: e.rating, uploadedAt: Date.parse(e.updatedAt) || Date.now(), playTotal: e.totalPlayCount || null });
 }
 
 /** 연동할 때 아이디 확인. 없는 아이디면 MaishiftError(kind "not_found"). 캐시도 함께 채운다. */
@@ -476,7 +476,7 @@ async function uploadsOf(link: MaishiftLink): Promise<Uploads> {
   return up && Date.now() - up.at < UPLOADS_TTL_MS ? up : syncUploads(link);
 }
 
-/** maishift 에 업로드한 날(오전 4시 기준 하루, 최근 순). 이전 기록을 공개하지 않았으면 null. /사진관 과거 레이팅표 날짜 목록용. */
+/** maishift 에 업로드한 날(/성과 와 같은 하루 기준, 최근 순). 이전 기록을 공개하지 않았으면 null. /사진관 과거 레이팅표 날짜 목록용. */
 export async function getMaishiftUploadDays(link: MaishiftLink): Promise<string[] | null> {
   const entry = await getEntry(link);
   if (!entry.pastRecordsVisible) return null;
@@ -489,7 +489,7 @@ export async function getMaishiftUploadDays(link: MaishiftLink): Promise<string[
   }
 }
 
-/** 업로드 목록(최근 순). 이전 기록을 공개하지 않았으면 null. 어긋난 성과를 바로잡을 때 쓴다(src/achievementRepair.ts). */
+/** 업로드 목록(최근 순). 이전 기록을 공개하지 않았으면 null. /성과 가 견줄 두 업로드를 고를 때 쓴다(src/dailyAchievements.ts). */
 export async function getMaishiftUploads(link: MaishiftLink): Promise<MsUpload[] | null> {
   const entry = await getEntry(link);
   if (!entry.pastRecordsVisible) return null;
